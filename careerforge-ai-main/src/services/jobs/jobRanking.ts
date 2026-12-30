@@ -68,6 +68,7 @@ function locationEligibility(job: JobPosting, profile: CareerProfile | null): Jo
 function workModeScore(job: JobPosting, profile: CareerProfile | null): number {
   const preference = profile?.remotePreference;
   if (!preference || preference === "any") return 70;
+  if (job.workMode === "Not specified") return 50;
   if (preference === "remote") return job.workMode === "Remote" ? 100 : 25;
   if (preference === "hybrid") return job.workMode === "Hybrid" ? 100 : 35;
   return job.workMode === "On-site" ? 100 : 20;

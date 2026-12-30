@@ -11,6 +11,8 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "^6.0.0",
+    "@fontsource/instrument-serif": "^6.0.0",
     "firebase": "^13.0.0",
     "lucide-react": "^1.53.0",
     "pdfjs-dist": "^6.4.299",

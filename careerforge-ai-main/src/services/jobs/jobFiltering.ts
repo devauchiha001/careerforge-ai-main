@@ -27,7 +27,7 @@ export function filterJobs(jobs: JobRecommendation[], filters: JobFilters): JobR
       && (!filters.experienceLevel || filters.experienceLevel === "all" || job.experienceLevel?.toLowerCase().includes(filters.experienceLevel.toLowerCase()))
       && (!skill || job.skills.some((item) => item.toLowerCase().includes(skill)))
       && (!filters.workMode || filters.workMode === "all" || job.workMode === filters.workMode)
-      && (!filters.source || filters.source === "all" || (job.sources ?? [job.source]).includes(filters.source))
+      && (!filters.source || filters.source === "all" || (filters.source === "direct" ? (job.sources ?? [job.source]).some(name => name.endsWith(" Careers")) : (job.sources ?? [job.source]).includes(filters.source)))
       && overallScore >= (filters.minimumMatch ?? 0)
       && (!filters.salaryOnly || !!job.salary);
   });

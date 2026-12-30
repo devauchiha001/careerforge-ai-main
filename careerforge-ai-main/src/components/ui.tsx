@@ -6,7 +6,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <span className="brand">
       <span className="brand-mark" aria-hidden>
-        <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" fill="currentColor" /></svg>
+        <svg viewBox="0 0 24 24" width="16" height="16"><path d="M2 3h21l-4 5H2zm0 7h15l-4 5H2zm0 7h9l-4 5H2z" fill="currentColor" /></svg>
       </span>
       {!compact && <span className="brand-name">CareerForge <span className="brand-ai">AI</span></span>}
     </span>

@@ -45,3 +45,23 @@ export const himalayasJobs = onCall(
     }
   },
 );
+
+import { boards, readBoard, type Board } from "./boards.js";
+
+export const employerJobs = onCall(
+  { region: "us-central1", timeoutSeconds: 20, memory: "512MiB", maxInstances: 5, concurrency: 12 },
+  async request => {
+    if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to browse jobs.");
+    const { board, offset = 0, country = "" } = request.data ?? {};
+    if (typeof board !== "string" || !Object.hasOwn(boards, board) ||
+        !Number.isSafeInteger(offset) || offset < 0 || typeof country !== "string" || country.length > 100)
+      throw new HttpsError("invalid-argument", "Invalid board or page.");
+    try {
+      const jobs = [...await readBoard(board as Board)];
+      const preferred = country.trim().toLowerCase();
+      if (preferred) jobs.sort((a,b) => Number(b.location.toLowerCase().includes(preferred)) -
+        Number(a.location.toLowerCase().includes(preferred)));
+      return { jobs: jobs.slice(offset, offset + 15), hasMore: jobs.length > offset + 15 };
+    } catch { throw new HttpsError("unavailable", "Employer board unavailable."); }
+  }
+);

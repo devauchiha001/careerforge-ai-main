@@ -1,3 +1,4 @@
+import { skillExcerpt } from "../lib/skills";
 import { useState, type FormEvent } from "react";
 import { ArrowLeft, BriefcaseBusiness, Check, Copy, FileText, Lightbulb, Plus, RefreshCw, Sparkles, Target, Trash, WandSparkles } from "lucide-react";
 import { Alert, Chips, ConfirmDialog, EmptyState, PageHeader, Progress, ScoreRing, Spinner, timeAgo, useToast } from "../components/ui";
@@ -173,7 +174,7 @@ function AnalysisDetail({ ws, analysis }: { ws: Workspace; analysis: JobAnalysis
 
       <div className="grid-resume">
         <section className="card panel score-panel">
-          <ScoreRing score={analysis.score} size={150} label="ATS match" />
+          <ScoreRing score={analysis.score} size={150} label="Text match" />
           <h2>{scoreLabel(analysis.score)} match</h2>
           <div className="sub-scores">
             <div><div className="row-between small"><span>Skills</span><b>{analysis.skillScore}%</b></div><Progress value={analysis.skillScore} /></div>
@@ -185,8 +186,22 @@ function AnalysisDetail({ ws, analysis }: { ws: Workspace; analysis: JobAnalysis
           <h2 className="panel-title">Skills</h2>
           <h4 className="sub">Matched <span className="muted">({analysis.matchedSkills.length})</span></h4>
           <Chips items={analysis.matchedSkills} tone="good" empty="No overlapping skills detected." />
-          <h4 className="sub">Missing <span className="muted">({analysis.missingSkills.length})</span></h4>
-          <Chips items={analysis.missingSkills} tone="bad" empty="You cover every skill we detected. 🎉" />
+          <h4 className="sub">Not detected <span className="muted">({analysis.missingSkills.length})</span></h4>
+          <Chips items={analysis.missingSkills} tone="bad" empty="No additional skills detected." />
+          <p className="small muted">This estimate compares wording. It cannot predict an employer’s ATS decision.</p>
+          {[...analysis.matchedSkills, ...analysis.missingSkills].length > 0 && (
+            <details>
+              <summary style={{ cursor: "pointer" }}>Check the evidence</summary>
+              <p className="small muted">These excerpts use your current resume. Run a new match if you changed it since saving this score.</p>
+              {[...analysis.matchedSkills, ...analysis.missingSkills].map(skill => (
+                <div key={skill} style={{ overflowWrap: "anywhere" }}>
+                  <h4 className="sub">{skill}</h4>
+                  <p className="small"><strong>Job · </strong>{skillExcerpt(analysis.jobDescription, skill) ?? "Excerpt unavailable"}</p>
+                  <p className="small"><strong>Current resume · </strong>{ws.resume ? skillExcerpt(ws.resume.text, skill) ?? "No mention found" : "No resume loaded"}</p>
+                </div>
+              ))}
+            </details>
+          )}
           <h4 className="sub">Keywords found</h4>
           <Chips items={analysis.matchedKeywords} tone="neutral" empty="None of the job's top keywords appear in your resume." />
           <h4 className="sub">Keywords to add</h4>

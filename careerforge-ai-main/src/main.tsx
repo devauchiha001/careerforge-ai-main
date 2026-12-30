@@ -1,6 +1,9 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
+import "@fontsource-variable/manrope/index.css";
+import "@fontsource/instrument-serif/latin-400-italic.css";
 import "./styles.css";
+import "./press.css";
 import { getMissingEnv } from "./lib/env";
 
 const root = createRoot(document.getElementById("root")!);

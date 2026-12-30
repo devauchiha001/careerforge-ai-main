@@ -92,7 +92,7 @@ export function analyzeJobMatch(
   job: { jobTitle: string; company: string; jobDescription: string },
 ): Omit<JobAnalysis, "id"> {
   const jdSkills = extractSkills(job.jobDescription);
-  const resumeSkills = new Set(resume.skills.length ? resume.skills : extractSkills(resume.text));
+  const resumeSkills = new Set(resume.text.trim() ? extractSkills(resume.text) : resume.skills);
   const matchedSkills = jdSkills.filter((s) => resumeSkills.has(s));
   const missingSkills = jdSkills.filter((s) => !resumeSkills.has(s));
 

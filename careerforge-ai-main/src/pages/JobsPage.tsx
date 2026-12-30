@@ -1,3 +1,6 @@
+import { employers } from "../services/jobs/providers/employers";
+import { himalayasProvider } from "../services/jobs/providers/himalayas";
+import { jobicyProvider } from "../services/jobs/providers/jobicy";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, BriefcaseBusiness, ExternalLink, Filter,
@@ -30,6 +33,7 @@ export default function JobsPage({ ws, jobId }: Props) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [paginationError, setPaginationError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const providers = useMemo(() => [...employers(ws.profile?.country?.trim()), himalayasProvider, jobicyProvider], [ws.profile?.country]);
   const stale = feed?.stale ?? false;
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<ViewMode>("recommended");
@@ -62,7 +66,7 @@ export default function JobsPage({ ws, jobId }: Props) {
     let mounted = true;
     setLoading(true);
     setError(null);
-    searchJobs()
+    searchJobs(providers)
       .then((result) => {
         if (!mounted) return;
         setFeed(result);
@@ -74,7 +78,7 @@ export default function JobsPage({ ws, jobId }: Props) {
       })
       .finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
-  }, []);
+  }, [providers]);
 
   async function loadNextPage() {
     if (!fetchedAt || loadingMore || !hasMore) return;
@@ -82,7 +86,7 @@ export default function JobsPage({ ws, jobId }: Props) {
     setPaginationError(null);
     try {
       if (!feed) return;
-      const result = await loadMoreJobs(feed);
+      const result = await loadMoreJobs(feed, providers);
       setFeed(result);
       if (result.providerFailures.length) setPaginationError("Some sources could not load another page. Other listings are still available; retry to continue.");
     } catch (cause) {
@@ -259,11 +263,11 @@ export default function JobsPage({ ws, jobId }: Props) {
   return (
     <>
       <PageHeader
-        eyebrow="Real remote opportunities"
+        eyebrow="Job discovery"
         title="Related jobs"
-        text="Explore live remote listings ranked against the skills and target role in your career profile."
+        text="Explore employer and remote listings ranked against the skills and target role in your career profile."
         actions={
-          <button className="btn btn-secondary" title="Fetch updated listings from connected job sources" onClick={() => { setError(null); setLoading(true); searchJobs(undefined, true).then((result) => { setFeed(result); if (result.stale) setError("The feed could not be refreshed. Showing previously cached listings."); else if (result.providerFailures.length) setError("Some job sources are unavailable. Showing listings from the sources that responded."); }).catch((cause: unknown) => setError(friendlyError(cause))).finally(() => setLoading(false)); }}>
+          <button className="btn btn-secondary" title="Fetch updated listings from connected job sources" onClick={() => { setError(null); setLoading(true); searchJobs(providers, true).then((result) => { setFeed(result); if (result.stale) setError("The feed could not be refreshed. Showing previously cached listings."); else if (result.providerFailures.length) setError("Some job sources are unavailable. Showing listings from the sources that responded."); }).catch((cause: unknown) => setError(friendlyError(cause))).finally(() => setLoading(false)); }}>
           <RefreshCw size={16} /> Refresh listings
           </button>
         }
@@ -271,7 +275,7 @@ export default function JobsPage({ ws, jobId }: Props) {
 
       <div className="jobs-source-note">
         <Sparkles size={17} />
-        <span>Live listings from Jobicy and Himalayas. Listings are source-provided, never AI-generated. Use the source link to review eligibility and apply; CareerForge Match Scores are profile-based estimates, not employer decisions.</span>
+        <span>Choose ChargePoint, Twilio or Datadog Careers under Job source for direct listings. Jobicy and Himalayas also provide remote jobs. Use the source link to review eligibility and apply; CareerForge Match Scores are profile-based estimates, not employer decisions.</span>
       </div>
       {error && <Alert tone={stale ? "info" : "error"}>{error}{fetchedAt ? ` Last feed update: ${formatDate(fetchedAt)}.` : ""}</Alert>}
       {!!feed?.providerFailures.length && (
@@ -327,7 +331,7 @@ export default function JobsPage({ ws, jobId }: Props) {
             </label>
             <label className="field"><span>Job source</span>
               <select className="input select" value={source} onChange={(event) => setSource(event.target.value)}>
-                <option value="all">All connected sources</option>
+                <option value="all">All connected sources</option><option value="direct">Company careers only</option>
                 {uniqueValues(jobs.flatMap((job) => job.sources ?? [job.source])).map((item) => <option key={item} value={item}>{item}</option>)}
               </select>
             </label>

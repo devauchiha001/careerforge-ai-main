@@ -4,7 +4,7 @@ export type JobPosting = {
   title: string;
   company: string;
   location: string;
-  workMode: "Remote" | "Hybrid" | "On-site";
+  workMode: "Remote" | "Hybrid" | "On-site" | "Not specified";
   employmentType?: string;
   experienceLevel?: string;
   yearsRequired?: number;

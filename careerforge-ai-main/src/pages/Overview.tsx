@@ -33,7 +33,7 @@ export default function Overview({ ws }: { ws: Workspace }) {
       <PageHeader
         eyebrow="Career workspace"
         title={`Welcome, ${firstName}.`}
-        text={doneCount === steps.length ? "Your workspace is fully set up. Keep the momentum going." : "Your career optimization workspace is ready."}
+        text={doneCount === steps.length ? "Your workspace is fully set up. Keep the momentum going." : "Pick up where you left off with your resume, job matches and applications."}
         actions={
           <button className="btn btn-primary" onClick={() => navigate(resume ? "match" : "resume")}>
             {resume ? <><Target size={18} /> Analyze a job</> : <><Upload size={18} /> Upload resume</>}
@@ -60,7 +60,7 @@ export default function Overview({ ws }: { ws: Workspace }) {
         <button className="card stat-card" onClick={() => navigate("jobs")}>
           <span className="stat-label">Saved jobs</span>
           <strong>{savedJobs.length}</strong>
-          <small>{savedJobs.length ? "Opportunities you saved" : "Explore real remote jobs"}</small>
+          <small>{savedJobs.length ? "Opportunities you saved" : "Browse openings"}</small>
         </button>
         <button className="card stat-card" onClick={() => navigate("profile")}>
           <span className="stat-label">Profile</span>
@@ -130,7 +130,7 @@ export default function Overview({ ws }: { ws: Workspace }) {
         <article className="card tool-card">
           <div className="icon-tile"><Search size={20} /></div>
           <h3>Related Jobs</h3>
-          <p>Discover real remote opportunities, ranked against your saved skills and target role.</p>
+          <p>Find openings from employers and job boards, ranked against your saved skills and target role.</p>
           <a className="link" href="#/jobs">Explore jobs <ArrowRight size={16} /></a>
         </article>
         <article className="card tool-card">

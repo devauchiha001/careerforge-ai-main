@@ -85,7 +85,7 @@ export default function Dashboard({ user, onSignOut, theme, onToggleTheme }: Pro
           </div>
         </header>
 
-        <main className="content">
+        <main className="content page-turn" key={active}>
           {data.error && (
             <Alert tone="error">
               <strong>Couldn't load your workspace.</strong> {friendlyError(data.error)}

@@ -5,6 +5,24 @@
  * (used for short, ambiguous names like "Go", "R" or "C").
  */
 const SKILLS: string[][] = [
+  // IT support and networking
+  ["Service Desk", "service desk", "help desk", "helpdesk"],
+  ["Technical Support", "technical support", "IT support"],
+  ["Active Directory", "active directory"],
+  ["Windows Server", "windows server"],
+  ["Microsoft 365", "microsoft 365", "office 365", "m365", "o365"],
+  ["ServiceNow", "servicenow"],
+  ["ITIL", "itil"],
+  ["Incident Management", "incident management"],
+  ["DNS", "dns", "domain name system"],
+  ["DHCP", "dhcp", "dynamic host configuration protocol"],
+  ["TCP/IP", "tcp/ip", "tcp ip"],
+  ["VPN", "vpn", "vpns", "virtual private network"],
+  ["VLAN", "vlan", "vlans"],
+  ["LAN", "lan", "local area network"],
+  ["WAN", "wan", "wide area network"],
+  ["Wi-Fi", "wi-fi", "wifi"],
+  ["Firewalls", "firewall", "firewalls"],
   // Languages
   ["JavaScript", "javascript", "js", "es6"],
   ["TypeScript", "typescript", "ts"],
@@ -146,4 +164,14 @@ const MATCHERS: Matcher[] = SKILLS.map(([name, ...aliases]) => {
 /** Returns canonical skill names found in the text, in dictionary order. */
 export function extractSkills(text: string): string[] {
   return MATCHERS.filter((m) => m.insensitive?.test(text) || m.sensitive?.test(text)).map((m) => m.name);
+}
+
+/** A short excerpt around the first detected alias, without saving extra resume data. */
+export function skillExcerpt(text: string, name: string): string | undefined {
+  const matcher = MATCHERS.find(m => m.name === name);
+  const hit = matcher?.insensitive?.exec(text) ?? matcher?.sensitive?.exec(text);
+  if (!hit) return;
+  const start = Math.max(0, hit.index - 55);
+  const end = Math.min(text.length, hit.index + hit[0].length + 65);
+  return (start ? "…" : "") + text.slice(start, end).trim() + (end < text.length ? "…" : "");
 }
