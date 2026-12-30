@@ -41,7 +41,7 @@ export function readBoard(board: Board) {
   const entry = cache.get(board);
   if (entry && entry.until > Date.now()) return entry.request;
   const request = fetch("https://boards-api.greenhouse.io/v1/boards/" + board + "/jobs?content=true",
-    { signal: AbortSignal.timeout(12500), redirect: "error" })
+    { signal: AbortSignal.timeout(12500), redirect: "error", credentials: "omit", referrerPolicy: "no-referrer" })
     .then(async response => {
       if (!response.ok) throw new Error("Board unavailable");
       return listings(board, await response.json());

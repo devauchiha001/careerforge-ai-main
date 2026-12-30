@@ -1,30 +1,25 @@
-import { httpsCallable } from "firebase/functions";
-import { functions } from "../../../lib/firebase";
+import { boards, readBoard, type Board } from "../../../../functions/src/boards";
 import { extractSkills } from "../../../lib/skills";
 import type { JobProvider } from "../jobProvider";
 import type { JobPosting } from "../types";
 
-type Page = { jobs: Pick<JobPosting, "id" | "title" | "description" | "company" | "location" | "applyUrl" | "postedAt" | "workMode">[]; hasMore: boolean };
-const fetchBoard = httpsCallable<{ board: string; offset: number; country: string }, Page>(
-  functions, "employerJobs", { timeout: 19000 });
-
 export function employers(country = ""): JobProvider[] {
-  return ["ChargePoint", "Twilio", "Datadog"].map(company => {
-    const board = company.toLowerCase();
-    const name = company + " Careers";
+  const preferred = country.trim().toLowerCase();
+  return (Object.keys(boards) as Board[]).map(board => {
+    const name = boards[board][0] + " Careers";
     return {
-      id: board + "-" + encodeURIComponent(country), name,
+      id: board + "-" + encodeURIComponent(preferred), name,
       async fetchPage(cursor) {
         const offset = Number(cursor || 0);
-        const { data } = await fetchBoard({ board, offset, country });
-        return {
-          jobs: data.jobs.map(job => ({
-            ...job, source: name, sourceUrl: job.applyUrl, eligibility: "unknown" as const,
-            skills: extractSkills(job.title + " " + job.description),
-          })),
-          hasMore: data.hasMore,
-          nextCursor: data.hasMore ? String(offset + data.jobs.length) : undefined,
-        };
+        const rows = [...await readBoard(board)];
+        if (preferred) rows.sort((a,b) => Number(b.location.toLowerCase().includes(preferred)) -
+          Number(a.location.toLowerCase().includes(preferred)));
+        const jobs: JobPosting[] = rows.slice(offset, offset + 15).map(job => ({
+          ...job, source: name, sourceUrl: job.applyUrl, eligibility: "unknown",
+          skills: extractSkills(job.title + " " + job.description),
+        }));
+        const next = offset + jobs.length;
+        return { jobs, hasMore: rows.length > next, nextCursor: rows.length > next ? String(next) : undefined };
       },
     };
   });
