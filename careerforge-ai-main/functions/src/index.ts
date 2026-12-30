@@ -65,3 +65,4 @@ export const employerJobs = onCall(
     } catch { throw new HttpsError("unavailable", "Employer board unavailable."); }
   }
 );
+export { adminAccounts } from "./admin.js";

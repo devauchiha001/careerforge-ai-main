@@ -300,7 +300,7 @@ function ApplicationBuilder({ ws, analysis }: { ws: Workspace; analysis: JobAnal
             <span className={`badge ${doc.source === "ai" ? "badge-accent" : ""}`}>{doc.source === "ai" ? "Written by Gemini" : "Local template"}</span>
             <span className="muted small">{timeAgo(doc.createdAt)}</span>
             <div className="doc-actions">
-              <button className="btn btn-ghost btn-sm" onClick={copy}>{copied ? <><Check size={15} /> Copied</> : <><Copy size={15} /> Copy</>}</button>
+              <button className="btn btn-ghost btn-sm" onClick={copy}>{copied ? <><Check className="copy-tick" size={15} /> Copied</> : <><Copy size={15} /> Copy</>}</button>
               <button className="btn btn-ghost btn-sm" onClick={generate}><RefreshCw size={15} /> Regenerate</button>
             </div>
           </div>

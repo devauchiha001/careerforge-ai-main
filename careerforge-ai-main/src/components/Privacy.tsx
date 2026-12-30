@@ -125,7 +125,7 @@ export function Privacy({
               and profile image. We use your account ID to keep your workspace together. Firebase Realtime
               Database stores profile fields you save, extracted resume text, contact details, file name, job
               descriptions, match results, drafts, saved jobs, notes and applications. Resume parsing runs in
-              the browser. The original PDF is not uploaded by the parser.
+              the browser. Authorized administrators can see your account ID, name, email, verification and account status, creation date and last sign-in to manage accounts and measure usage. The original PDF is not uploaded by the parser.
             </p>
             <h3>External services</h3>
             <p>

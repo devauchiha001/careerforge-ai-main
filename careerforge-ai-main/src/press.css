@@ -111,3 +111,40 @@ body:has(dialog[open]) {overflow:hidden}
 .press .motion-control{position:absolute;bottom:0;left:0;background:var(--bg);padding:6px;font-size:13px;text-decoration:underline}
 @media(prefers-reduced-motion:reduce){.press .motion-control{display:none}}
 @media(max-width:420px){.press figcaption{font-size:9px;letter-spacing:.03em}}
+
+.directory {min-width:0;max-width:100%}
+.admin-stats {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:16px;margin:24px 0}
+.admin-stats strong {display:block;font-size:2rem;font-variant-numeric:tabular-nums}
+.account-list {overflow:auto}
+.account-list table {width:100%;text-align:left;border-collapse:collapse}
+.account-list :is(th,td) {padding:16px;border-bottom:1px solid var(--rule);overflow-wrap:anywhere;min-width:130px}
+.account-list small {display:block;color:var(--text-2)}
+.admin-nav {display:flex;align-items:center;justify-content:space-between;margin-top:18px}
+.press .proof>div {min-width:0}
+.press .role-picks {flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity;padding:5px;scrollbar-width:thin}
+.press .role-picks button {flex:none;scroll-snap-align:center}
+.press .role-picks [aria-pressed=true] {background:var(--primary-soft)}
+.grey-shapes {position:absolute;inset:8% 4%;pointer-events:none;color:#898e8b;opacity:.35}
+.grey-shapes:before,.grey-shapes:after {content:"";position:absolute;width:10%;aspect-ratio:1;border:2px solid;border-radius:18%;transform:rotate(23deg)}
+.grey-shapes:after {right:0;bottom:0;border-radius:50%;background:currentColor}
+.brand-mark {position:relative;overflow:hidden}
+@media (prefers-reduced-motion:no-preference) {
+  .theme-shift :is(body,.press,.press *, .sidebar,.topbar,.card,.main,.btn,.input,dialog) {
+    transition:background-color .24s ease,color .24s ease,border-color .24s ease;
+  }
+  .press figure {animation:platform-roll .65s ease-out backwards}
+  .role-picks {scroll-behavior:smooth}
+  .role-picks [aria-pressed=true] {animation:pick .2s ease-out}
+  .brand-mark:after {content:"";position:absolute;inset:-20%;background:linear-gradient(105deg,transparent 36%,#fff9,transparent 64%);transform:translateX(-110%);pointer-events:none}
+  .brand:hover .brand-mark:after,.brand-link:focus-visible .brand-mark:after {animation:glint .55s ease-out}
+  .copy-tick {animation:pick .26s ease-out}
+  .alert-error {animation:soft-shake .32s ease-out}
+  @supports (animation-timeline:view()) {
+    .press :is(.proof-sheet,.sources) {animation:platform-reveal linear both;animation-timeline:view();animation-range:entry 0% entry 35%}
+  }
+}
+@keyframes platform-roll {from {opacity:.4;transform:perspective(900px) rotateX(12deg) rotate(-6deg) translateY(16px)}}
+@keyframes platform-reveal {from {opacity:.55;transform:translateY(18px)}}
+@keyframes glint {to {transform:translateX(110%)}}
+@keyframes pick {from {transform:scale(.9)} 65% {transform:scale(1.06)}}
+@keyframes soft-shake {25%,75% {transform:translateX(-3px)} 50% {transform:translateX(3px)}}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ArrowUpRight, ArrowDown, Moon, Sun } from "lucide-react";
 import { Brand } from "../components/ui";
 import Folio from "../components/Folio";
@@ -9,6 +9,8 @@ const roles = [
   ["IT Support", "Helpdesk, DNS, Windows Server", "Service desk, DNS, DHCP, Windows Server"],
   ["Frontend", "JavaScript, React, CSS", "React, TypeScript, CSS, Git"],
   ["Cloud Support", "Linux, Bash, AWS", "Linux, AWS, Docker, TCP/IP"],
+  ["Data analyst", "SQL, Excel, Python", "SQL, Tableau, Excel, Python"],
+  ["Backend", "Java, Git, Docker", "Java, PostgreSQL, Docker, Git"],
 ];
 
 type Props = { onSignIn: () => void; loading: boolean; theme: Theme; onToggleTheme: () => void };
@@ -17,8 +19,8 @@ export default function Landing({ onSignIn, loading, theme, onToggleTheme }: Pro
   const [role, setRole] = useState(0);
   const [resume,setResume] = useState(roles[0][1]);
   const [job,setJob] = useState(roles[0][2]);
-  const skills = extractSkills(resume);
-  const required = extractSkills(job);
+  const skills = useMemo(() => extractSkills(resume), [resume]);
+  const required = useMemo(() => extractSkills(job), [job]);
   const match = required.filter(s => skills.includes(s));
   const missing = required.filter(s => !skills.includes(s));
   return <div className="press" id="top">
@@ -37,13 +39,15 @@ export default function Landing({ onSignIn, loading, theme, onToggleTheme }: Pro
             <a href="#sample">Try a sample <ArrowDown size={16}/></a>
           </div>
         </div>
-        <figure><Folio/><figcaption>Fig. 01 &nbsp; / &nbsp; Paper study</figcaption></figure>
+        <figure><span className="grey-shapes" aria-hidden="true"/><Folio/><figcaption>Fig. 01 &nbsp; / &nbsp; Paper study</figcaption></figure>
       </section>
       <section className="proof" id="sample">
         <div><span className="slug">01 &nbsp; / &nbsp; Resume check</span>
           <h2>See what <em>fits.</em></h2>
           <p>Edit either list to compare skills. This sample runs in your browser.</p>
-          <div className="role-picks">{roles.map(([title,r,j],i) => <button key={title} aria-pressed={role===i} onClick={()=>{setRole(i);setResume(r);setJob(j)}}>{title}</button>)}</div>
+          <div className="role-picks">{roles.map(([title,r,j],i) => <button key={title} aria-pressed={role===i} onClick={event=>{
+            event.currentTarget.scrollIntoView({inline:"center", block:"nearest"});
+            setRole(i);setResume(r);setJob(j)}}>{title}</button>)}</div>
         </div>
         <div className="proof-sheet">
           <label>Resume skills<textarea maxLength={2000} value={resume} onChange={e=>{setRole(-1);setResume(e.target.value)}}/></label>
