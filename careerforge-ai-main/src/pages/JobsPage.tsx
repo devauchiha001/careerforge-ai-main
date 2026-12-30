@@ -284,11 +284,11 @@ export default function JobsPage({ ws, jobId }: Props) {
         </Alert>
       )}
 
-      <div className="jobs-view-tabs tabs scroll" role="tablist" aria-label="Job list">
-        <button role="tab" aria-selected={view === "recommended"} className={view === "recommended" ? "active" : ""} onClick={() => { setView("recommended"); setSimilarTo(undefined); }}>
+      <div className="jobs-view-tabs tabs scroll" role="group" aria-label="Job list">
+        <button aria-pressed={view === "recommended"} className={view === "recommended" ? "active" : ""} onClick={() => { setView("recommended"); setSimilarTo(undefined); }}>
           Recommended <span className="count">{filters.length}</span>
         </button>
-        <button role="tab" aria-selected={view === "saved"} className={view === "saved" ? "active" : ""} onClick={() => { setView("saved"); setSimilarTo(undefined); }}>
+        <button aria-pressed={view === "saved"} className={view === "saved" ? "active" : ""} onClick={() => { setView("saved"); setSimilarTo(undefined); }}>
           Saved jobs <span className="count">{ws.savedJobs.length}</span>
         </button>
       </div>
@@ -366,7 +366,7 @@ export default function JobsPage({ ws, jobId }: Props) {
       ) : view === "saved" && !currentRecommendations.length ? (
         <EmptyState icon={<Bookmark size={22} />} title="No saved jobs yet" text="Save a job posting to keep it here and track your interest." action={<button className="btn btn-secondary" onClick={() => setView("recommended")}>Browse recommendations</button>} />
       ) : view === "recommended" && !currentRecommendations.length ? (
-        <EmptyState icon={<Filter size={22} />} title={jobs.length ? "No jobs match these filters" : "No listings available"} text={jobs.length ? "Try broadening the search or lowering the minimum match score." : "The live job source returned no listings. Try again later."} action={jobs.length ? <button className="btn btn-secondary" onClick={() => { setQuery(""); setLocation(""); setEmployment("all"); setLevel("all"); setWorkMode("all"); setSkill(""); setMinimumMatch(0); setSalaryOnly(false); }}>Clear filters</button> : undefined} />
+        <EmptyState icon={<Filter size={22} />} title={jobs.length ? "No jobs match these filters" : "No listings available"} text={jobs.length ? "Try broadening the search or lowering the minimum match score." : "No listings were returned. Try again later."} action={jobs.length ? <button className="btn btn-secondary" onClick={() => { setQuery(""); setLocation(""); setEmployment("all"); setLevel("all"); setWorkMode("all"); setSkill(""); setMinimumMatch(0); setSalaryOnly(false); }}>Clear filters</button> : undefined} />
       ) : (
         <>
           <div className="jobs-results-heading">
@@ -397,7 +397,7 @@ export default function JobsPage({ ws, jobId }: Props) {
         <div className="jobs-load-more">
           {paginationError && <Alert tone="error">{paginationError}</Alert>}
           <button className="btn btn-secondary" onClick={loadNextPage} disabled={loadingMore}>
-            {loadingMore ? <Spinner size={16} label="Loading more jobs…" /> : <>Load more real jobs <ArrowRight size={15} /></>}
+            {loadingMore ? <Spinner size={16} label="Loading more jobs…" /> : <>Load more jobs <ArrowRight size={15} /></>}
           </button>
           <span className="muted small">Additional listings load only when requested.</span>
         </div>
@@ -487,7 +487,7 @@ function JobCard({
       {saved && (
         <div className="saved-job-controls">
           <form className="saved-job-note" onSubmit={submitNotes}>
-            <label className="field"><span>Private note</span><input className="input" value={notes} maxLength={2000} onChange={(event) => { setNotes(event.target.value); setNotesSaved(false); }} placeholder="Add a reminder or recruiter detail" /></label>
+            <label className="field"><span>Saved note</span><input className="input" value={notes} maxLength={2000} onChange={(event) => { setNotes(event.target.value); setNotesSaved(false); }} placeholder="Add a reminder or recruiter detail" /></label>
             <button className="btn btn-secondary btn-sm" disabled={notesSaved || savingNotes}>{savingNotes ? <Spinner size={14} /> : "Save note"}</button>
           </form>
           {notesError && <span className="text-bad small">{notesError}</span>}
@@ -600,7 +600,7 @@ function JobDetail({
           <h2 className="panel-title">Why you might apply</h2>
           <p className="job-explanation">{recommendation.explanation}</p>
           {recommendation.missingSkills.length > 0 && <p className="muted small">Before applying, review the requirements for {recommendation.missingSkills.join(", ")} and highlight relevant learning or adjacent experience if accurate.</p>}
-          <p className="job-caveat">CareerForge Match Score estimates fit using available listing/profile data. It is not an employer ATS score, guarantee, or hiring decision. Unavailable requirement data receives a neutral score.</p>
+          <p className="job-caveat">CareerForge Match Score estimates fit using available listing/profile data. It is not an employer ATS score, guarantee, or hiring decision. Missing data may affect the score.</p>
         </section>
       </div>
 

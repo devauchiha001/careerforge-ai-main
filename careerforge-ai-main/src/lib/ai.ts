@@ -62,16 +62,16 @@ function template(kind: GeneratedKind, { analysis, resume, profile, name }: Cont
     case "coverLetter":
       return [
         "Dear Hiring Manager,",
-        `I'm excited to apply for the ${role} position at ${company}. My resume highlights ${strengthText}, which aligns with requirements in the posting, and I'd welcome the chance to discuss how my experience could contribute.`,
-        `The role's focus on ${strengthText} is relevant to my background. I would be glad to share specific examples from my work and explain how I approach learning new tools and solving problems.`,
-        gaps.length ? `I've noted that this role also involves ${listJoin(gaps)}. I'm actively strengthening these areas and am confident I can ramp up quickly.` : "",
+        `I'm excited to apply for the ${role} position at ${company}. My resume highlights ${strengthText}, and I'd welcome the chance to discuss how my experience could contribute.`,
+        `I would be glad to share specific examples from my work and explain how I approach learning new tools and solving problems.`,
+        gaps.length ? `I've noted that this role also involves ${listJoin(gaps)}. I'd welcome the chance to learn more about your expectations.` : "",
         `I'd love to discuss how I can help ${company} reach its goals. Thank you for your time and consideration.`,
         `Sincerely,\n${name}`,
       ].filter(Boolean).join("\n\n");
     case "recruiterMessage":
       return [
         "Hi there,",
-        `I came across the ${role} opening at ${company} and wanted to reach out. I work with ${strengthText}, which matches several of the core requirements in the posting. I'd love to learn more about the team and share how I could contribute.`,
+        `I came across the ${role} opening at ${company} and wanted to reach out. My resume highlights ${strengthText}. I'd love to learn more about the team and share how I could contribute.`,
         "Would you be open to a quick chat this week?",
         `Thanks,\n${name}`,
       ].join("\n\n");
@@ -79,7 +79,7 @@ function template(kind: GeneratedKind, { analysis, resume, profile, name }: Cont
       const headline = `${profile?.targetRole || role} | ${(strengths.length ? strengths : resume.skills).slice(0, 3).join(" · ")}`;
       return [
         `Headline\n${headline}`,
-        `Summary\n${role}-focused candidate with resume-listed skills in ${strengthText}.${gaps.length ? ` Currently expanding expertise in ${listJoin(gaps.slice(0, 2))}.` : ""} Add a specific, truthful example of your work before using this summary.`,
+        `Summary\n${role}-focused candidate with resume-listed skills in ${strengthText}.${gaps.length ? ` Check whether you can document experience with ${listJoin(gaps.slice(0, 2))}.` : ""} Add a specific, truthful example of your work before using this summary.`,
         [
           "Bullet ideas (fill in your real details)",
           `- Built <project> using ${strengths[0] || "your core stack"}, resulting in <measurable outcome>.`,
@@ -108,10 +108,10 @@ function template(kind: GeneratedKind, { analysis, resume, profile, name }: Cont
         .join("\n\n");
     }
     case "applicationIntro":
-      return `I'm ${name}, a ${profile?.targetRole || role} candidate whose resume highlights ${strengthText}. Those skills align with this ${role} opportunity${analysis.company ? ` at ${company}` : ""}, and I'd welcome the chance to discuss how I could contribute while continuing to grow in the role.`;
+      return `I'm ${name}, a ${profile?.targetRole || role} candidate whose resume highlights ${strengthText}. I'd welcome the chance to discuss how I could contribute while continuing to grow in the role.`;
     case "whyHire":
       return [
-        `You should consider me for the ${role} role because my resume lists skills in ${strengthText}, which align with the requirements identified for this opportunity.`,
+        `You should consider me for the ${role} role because my resume lists skills in ${strengthText}.`,
         matchedEvidence(resume.text, analysis.matchedSkills),
         gaps.length ? `I recognize that ${listJoin(gaps)} are areas I would need to develop further, and I would approach those requirements with a learning mindset.` : "I can bring the listed overlapping skills and a thoughtful, evidence-based approach to the work.",
       ].filter(Boolean).join("\n\n");
@@ -128,7 +128,8 @@ function matchedEvidence(resumeText: string, skills: string[]): string {
 export type GenerationResult = GeneratedDoc & { notice?: string };
 
 /** Generates a document with Gemini through Firebase AI Logic, falling back to a template. */
-export async function generateDocument(kind: GeneratedKind, context: Context): Promise<GenerationResult> {
+export async function generateDocument(kind: GeneratedKind, context: Context, useAI = false): Promise<GenerationResult> {
+  if (!useAI) return {text:template(kind, context),source:"template",createdAt:Date.now()};
   try {
     const { getAI, getGenerativeModel, GoogleAIBackend } = await import("firebase/ai");
     const ai = getAI(firebaseApp, { backend: new GoogleAIBackend() });
@@ -138,7 +139,7 @@ export async function generateDocument(kind: GeneratedKind, context: Context): P
     if (!text) throw new Error("Empty response");
     return { text, source: "ai", createdAt: Date.now() };
   } catch (error) {
-    console.warn("Firebase AI Logic unavailable; using a template instead.", error);
+    
     const code = String((error as { code?: string })?.code ?? "");
     const notice = code.includes("api-not-enabled")
       ? "Firebase AI Logic isn't enabled for this project, so a smart template was used. Enable it in Firebase Console → AI Logic to get Gemini-written drafts."

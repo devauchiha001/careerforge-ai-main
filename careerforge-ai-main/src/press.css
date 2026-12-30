@@ -69,3 +69,45 @@
  .press p{margin-bottom:22px}
 }
 @media(max-width:370px){.press nav button:last-child svg,.press nav .brand-ai{display:none}}
+
+/* Accessible controls and reading surfaces */
+[data-theme=light] {
+ --muted:#4c5354; --primary-text:#922c10; --good:#105930;
+ --warn:#754100; --bad:#971432; --info:#14449c; --border-strong:#77796f;
+}
+[data-theme=dark] {
+ --muted:#bbc6be; --primary-text:#ffb08c; --bad:#ff9ca8; --info:#94c4ff; --border-strong:#9da99f;
+}
+:focus-visible,.input:focus,.dropzone:focus-within {
+ outline:3px solid var(--primary-text)!important;
+ outline-offset:3px;
+}
+:where(a,button,input,select,textarea,[tabindex]) {scroll-margin:85px 10px}
+.input::placeholder {opacity:1}
+.input {border-color:var(--border-strong)}
+.press .skip {position:absolute;top:-110px;padding:12px;background:var(--surface);z-index:100}
+.press .skip:focus {top:8px}
+.file-access {position:absolute;clip-path:inset(50%);height:1px;width:1px}
+.sidebar{overflow-y:auto}
+@media(max-width:960px){.sidebar:not(.open){visibility:hidden}}
+.policy-links {display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;justify-content:center;padding:14px 4px}
+.policy-links button,.policy a {background:none;border:0;font:600 14px/1.6 var(--font-sans);color:var(--primary-text);text-decoration:underline;text-underline-offset:4px;padding:6px 0;cursor:pointer}
+.policy-links button[aria-current],.policy-links button[aria-pressed=true] {font-weight:800;color:var(--text);text-decoration-thickness:3px;opacity:1}
+.policy-links button[aria-pressed=true]::before {content:"✓ "}
+.sidebar-foot .policy-links {justify-content:start;gap:0 12px;padding:0}
+.policy {margin:auto;max-width:min(92vw,650px);width:100%;max-height:88dvh;color:var(--text);background:var(--surface);border:1px solid var(--border-strong);border-radius:16px;padding:clamp(18px,4vw,34px);overflow:auto;overflow-wrap:anywhere;font:500 16px/1.65 var(--font-sans)}
+.policy::backdrop {background:#101815aa}
+.policy .close-policy {float:right;margin:0 0 12px 12px}
+.policy .policy-links {clear:both;justify-content:start;border-block:1px solid var(--rule);margin:20px 0}
+.policy p,.policy label,.policy h3 {display:block;margin:16px 0}
+.policy .btn {white-space:normal;min-height:42px;height:auto;max-width:100%}
+.policy input[type=checkbox],.page input[type=checkbox] {accent-color:var(--primary);width:18px;height:18px;vertical-align:middle}
+@media(prefers-reduced-motion:reduce){
+ *,*::after,*::before{scroll-behavior:auto!important;animation:none!important;transition:none!important}
+}
+.press footer{flex-wrap:wrap;padding-block:12px}
+.btn-danger {background:#992033;color:white}
+body:has(dialog[open]) {overflow:hidden}
+.press .motion-control{position:absolute;bottom:0;left:0;background:var(--bg);padding:6px;font-size:13px;text-decoration:underline}
+@media(prefers-reduced-motion:reduce){.press .motion-control{display:none}}
+@media(max-width:420px){.press figcaption{font-size:9px;letter-spacing:.03em}}

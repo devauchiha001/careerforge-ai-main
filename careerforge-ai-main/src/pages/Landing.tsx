@@ -22,18 +22,18 @@ export default function Landing({ onSignIn, loading, theme, onToggleTheme }: Pro
   const match = required.filter(s => skills.includes(s));
   const missing = required.filter(s => !skills.includes(s));
   return <div className="press" id="top">
-    <nav><a href="#top"><Brand /></a><a href="#sample">Try a match</a><a href="#sources">Job sources</a>
+    <a className="skip" href="#intro">Skip to content</a><nav><a href="#top"><Brand /></a><a href="#sample">Try a match</a><a href="#sources">Job sources</a>
       <button className="icon-btn" onClick={onToggleTheme} aria-label="Switch theme">{theme === "dark" ? <Sun/> : <Moon/>}</button>
       <button disabled={loading} onClick={onSignIn}>Sign in <ArrowUpRight size={16}/></button>
     </nav>
-    <main>
+    <main id="intro" tabIndex={-1}>
       <section className="cover">
         <div>
           <span className="slug">CareerForge &nbsp; / &nbsp; Job search workspace</span>
           <h1>Find your<br/><em>next role.</em></h1>
-          <p>Compare your resume with real job requirements, find openings on company career pages and keep track of every application.</p>
+          <p>Compare your resume with a job description, browse employer listings and track applications.</p>
           <div className="cover-actions">
-            <button className="print-button" onClick={onSignIn} disabled={loading}>{loading ? "Signing in…" : "Start with Google"} <ArrowUpRight size={19}/></button>
+            <button className="print-button" onClick={onSignIn} disabled={loading}>{loading ? "Signing in…" : "Get started"} <ArrowUpRight size={19}/></button>
             <a href="#sample">Try a sample <ArrowDown size={16}/></a>
           </div>
         </div>
@@ -42,7 +42,7 @@ export default function Landing({ onSignIn, loading, theme, onToggleTheme }: Pro
       <section className="proof" id="sample">
         <div><span className="slug">01 &nbsp; / &nbsp; Resume check</span>
           <h2>See what <em>fits.</em></h2>
-          <p>Edit either list to compare skills instantly. This sample runs in your browser.</p>
+          <p>Edit either list to compare skills. This sample runs in your browser.</p>
           <div className="role-picks">{roles.map(([title,r,j],i) => <button key={title} aria-pressed={role===i} onClick={()=>{setRole(i);setResume(r);setJob(j)}}>{title}</button>)}</div>
         </div>
         <div className="proof-sheet">
@@ -56,10 +56,10 @@ export default function Landing({ onSignIn, loading, theme, onToggleTheme }: Pro
         <div><span className="slug">02 &nbsp; / &nbsp; Job sources</span><h2>Go to the <em>source.</em></h2>
           <p>Filter by employer, then check the original listing for location, eligibility and closing dates.</p></div>
         <div className="sources"><strong>Company career boards</strong><p>ChargePoint · Twilio · Datadog</p>
-          <strong>Remote job boards</strong><p>Himalayas · Jobicy</p>
+          <strong>Remote job boards</strong><p>Himalayas · Jobicy (subject to availability)</p>
           <button className="print-button" onClick={onSignIn} disabled={loading}>Open workspace <ArrowUpRight size={18}/></button></div>
       </section>
     </main>
-    <footer><Brand/><a href="#top">Back to top ↑</a></footer>
+    <footer><Brand/><a href="/third-party.txt">Licenses</a><a href="#top">Back to top ↑</a></footer>
   </div>;
 }

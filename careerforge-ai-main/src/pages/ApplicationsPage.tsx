@@ -54,11 +54,11 @@ export default function ApplicationsPage({ ws }: { ws: Workspace }) {
       />
 
       <div className="toolbar">
-        <div className="tabs scroll" role="tablist">
+        <div className="tabs scroll" role="group">
           {(["all", ...APPLICATION_STATUSES] as Filter[]).map((f) => {
             const count = f === "all" ? applications.length : applications.filter((a) => a.status === f).length;
             return (
-              <button key={f} role="tab" aria-selected={filter === f} className={filter === f ? "active" : ""} onClick={() => setFilter(f)}>
+              <button key={f} aria-pressed={filter === f} className={filter === f ? "active" : ""} onClick={() => setFilter(f)}>
                 {f === "all" ? "All" : STATUS_LABELS[f]} <span className="count">{count}</span>
               </button>
             );
@@ -90,7 +90,7 @@ export default function ApplicationsPage({ ws }: { ws: Workspace }) {
                   <span>{app.company}</span>
                 </div>
                 {typeof app.score === "number" && (
-                  <a href={app.analysisId ? `#/match/${app.analysisId}` : undefined} className={`score-pill tone-${scoreTone(app.score)}`} title="ATS match score">{app.score}%</a>
+                  <a href={app.analysisId ? `#/match/${app.analysisId}` : undefined} className={`score-pill tone-${scoreTone(app.score)}`} title="Estimated text match">{app.score}%</a>
                 )}
               </div>
               <div className="app-meta">

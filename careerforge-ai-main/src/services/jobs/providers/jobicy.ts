@@ -12,7 +12,7 @@ export const jobicyProvider: JobProvider = {
       url.searchParams.set("count", "50");
       if (cursor) url.searchParams.set("cursor", cursor);
       const response = await fetch(url, {
-        signal: controller.signal,
+        signal: controller.signal, credentials:"omit", referrerPolicy:"no-referrer",
         headers: { Accept: "application/json" },
       });
       if (!response.ok) throw new Error(`The job source is temporarily unavailable (HTTP ${response.status}).`);

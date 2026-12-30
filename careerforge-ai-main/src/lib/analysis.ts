@@ -123,9 +123,9 @@ export function analyzeJobMatch(
     suggestions.push(`The role asks for about ${yearsRequired}+ years of experience — make your timeline and relevant project durations easy to spot.`);
   }
   if (job.jobTitle) {
-    suggestions.push(`Use the exact job title “${job.jobTitle}” in your resume headline or summary to improve ATS matching.`);
+    suggestions.push(`If accurate, mention the role “${job.jobTitle}” in your summary.`);
   }
-  if (score >= 75) suggestions.push("Strong match — tailor your cover letter to this company and apply soon.");
+  if (score >= 75) suggestions.push("Review the requirements and tailor your cover letter if you decide to apply.");
   else if (score < 45) suggestions.push("This is a stretch role. Consider building a small project that demonstrates the missing skills.");
 
   return {

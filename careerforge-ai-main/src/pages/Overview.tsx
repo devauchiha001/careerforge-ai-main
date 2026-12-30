@@ -22,7 +22,7 @@ export default function Overview({ ws }: { ws: Workspace }) {
   const steps = [
     { done: !!resume, label: "Upload your resume", page: "resume" },
     { done: analyses.length > 0, label: "Analyze a job description", page: "match" },
-    { done: savedJobs.length > 0, label: "Discover and save a real job", page: "jobs" },
+    { done: savedJobs.length > 0, label: "Save a job", page: "jobs" },
     { done: applications.length > 0, label: "Track your first application", page: "applications" },
     { done: profileCompletion === 100, label: "Complete your career profile", page: "profile" },
   ];
@@ -48,7 +48,7 @@ export default function Overview({ ws }: { ws: Workspace }) {
           <small>{resume ? `${scoreLabel(resume.score)} · ${resume.skills.length} skills found` : "Upload a resume to get scored"}</small>
         </button>
         <button className="card stat-card" onClick={() => navigate("match", latest?.id)}>
-          <span className="stat-label">Latest ATS match</span>
+          <span className="stat-label">Latest text match</span>
           <strong className={latest ? `text-${scoreTone(latest.score)}` : ""}>{latest ? `${latest.score}%` : "—"}</strong>
           <small>{latest ? `${latest.jobTitle}${latest.company ? ` · ${latest.company}` : ""}` : "Analyze a job to get your score"}</small>
         </button>

@@ -1,7 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // A stack of die-cut sheets. The fixed elevation keeps the sheet order stable.
 export default function Folio() {
+  const [paused,setPaused] = useState(false);
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current!;
@@ -49,7 +50,7 @@ export default function Folio() {
       }
     }
     function tick(now: number) {
-      if (!visible || reduce.matches) return;
+      if (!visible || reduce.matches || paused) return;
       if (now-last >= 32) {
         phase += Math.min(50,now-last)*.00085;
         last = now;
@@ -61,7 +62,7 @@ export default function Folio() {
     function reset() {
       cancelAnimationFrame(frame);
       draw();
-      if (visible && !reduce.matches) frame = requestAnimationFrame(tick);
+      if (visible && !reduce.matches && !paused) frame = requestAnimationFrame(tick);
     }
     function move(e: PointerEvent) { target = (e.offsetX / canvas.clientWidth - .5)*1.7; }
     function leave() { target = 0; }
@@ -78,6 +79,7 @@ export default function Folio() {
       canvas.removeEventListener("pointermove",move);
       canvas.removeEventListener("pointerleave",leave);
     };
-  }, []);
-  return <canvas ref={ref} width="1000" height="1000" aria-hidden="true"/>;
+  }, [paused]);
+  return <><canvas ref={ref} width="1000" height="1000" role="img" aria-label="Twisting stack of orange paper sheets with circular cutouts"/>
+    <button className="motion-control" onClick={()=>setPaused(v=>!v)}>{paused?"Play motion":"Pause motion"}</button></>;
 }

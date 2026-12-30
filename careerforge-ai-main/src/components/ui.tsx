@@ -112,10 +112,19 @@ export function Modal({ open, title, onClose, children, footer, size = "md" }: {
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCloseRef.current();
+    const onKey = (e: KeyboardEvent) => {
+      if(e.key==="Escape") onCloseRef.current();
+      if(e.key!=="Tab" || !dialogRef.current) return;
+      const items = [...dialogRef.current.querySelectorAll<HTMLElement>("button:enabled,input:enabled,textarea:enabled,select:enabled,a[href],[tabindex='0']")].filter(el=>el.getClientRects().length);
+      if(!items.length) return;
+      const first=items[0],last=items[items.length-1];
+      if(!dialogRef.current.contains(document.activeElement) || document.activeElement===(e.shiftKey?first:last)){
+        e.preventDefault(); (e.shiftKey?last:first).focus();
+      }
+    };
     document.addEventListener("keydown", onKey);
     document.body.classList.add("no-scroll");
-    dialogRef.current?.querySelector<HTMLElement>("input, textarea, select, button.btn-primary")?.focus();
+    dialogRef.current?.querySelector<HTMLElement>("input, textarea, select, button")?.focus();
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.classList.remove("no-scroll");

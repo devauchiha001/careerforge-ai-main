@@ -6,6 +6,8 @@ import "./styles.css";
 import "./press.css";
 import { getMissingEnv } from "./lib/env";
 
+import {expireStorage} from "./lib/storage";
+expireStorage();
 const root = createRoot(document.getElementById("root")!);
 const missing = getMissingEnv();
 

@@ -1,3 +1,4 @@
+import { Privacy } from "../components/Privacy";
 import { useEffect, useState } from "react";
 import type { User } from "firebase/auth";
 import { BriefcaseBusiness, FileText, LayoutDashboard, LogOut, Menu, Moon, Search, Sun, Target, UserRound, X } from "lucide-react";
@@ -34,9 +35,26 @@ export default function Dashboard({ user, onSignOut, theme, onToggleTheme }: Pro
 
   useEffect(() => {
     setDrawerOpen(false);
+    document.getElementById("workspace")?.focus();
     window.scrollTo({ top: 0 });
   }, [route.page, route.id]);
 
+  useEffect(()=>{
+    if (!drawerOpen) return;
+    const close = (e:KeyboardEvent)=>{
+      if(e.key==="Escape" && !document.querySelector("dialog[open]")) setDrawerOpen(false);
+    };
+    const media=matchMedia("(max-width:960px)");
+    const reset=()=>setDrawerOpen(false);
+    media.addEventListener("change",reset);
+    document.addEventListener("keydown",close);
+    document.querySelector<HTMLElement>(".sidebar .show-mobile")?.focus();
+    return ()=>{
+      document.removeEventListener("keydown",close);
+      media.removeEventListener("change",reset);
+      document.querySelector<HTMLElement>(".topbar .show-mobile")?.focus();
+    };
+  },[drawerOpen]);
   const displayName = data.profile?.displayName || user.displayName || user.email || "Account";
   const counts: Record<string, number | undefined> = {
     match: data.analyses.length || undefined,
@@ -59,7 +77,7 @@ export default function Dashboard({ user, onSignOut, theme, onToggleTheme }: Pro
             </a>
           ))}
         </nav>
-        <div className="sidebar-foot">
+        <div className="sidebar-foot"><Privacy user={user}/>
           <div className="user-chip">
             <Avatar user={user} />
             <div className="user-meta">
@@ -72,7 +90,7 @@ export default function Dashboard({ user, onSignOut, theme, onToggleTheme }: Pro
       </aside>
       {drawerOpen && <div className="drawer-backdrop" onClick={() => setDrawerOpen(false)} />}
 
-      <div className="main">
+      <div className="main" inert={drawerOpen}>
         <header className="topbar">
           <button className="icon-btn show-mobile" onClick={() => setDrawerOpen(true)} aria-label="Open menu"><Menu size={20} /></button>
           <span className="show-mobile"><Brand /></span>
@@ -85,7 +103,7 @@ export default function Dashboard({ user, onSignOut, theme, onToggleTheme }: Pro
           </div>
         </header>
 
-        <main className="content page-turn" key={active}>
+        <main id="workspace" tabIndex={-1} className="content page-turn" key={active}>
           {data.error && (
             <Alert tone="error">
               <strong>Couldn't load your workspace.</strong> {friendlyError(data.error)}
@@ -110,13 +128,11 @@ export default function Dashboard({ user, onSignOut, theme, onToggleTheme }: Pro
 }
 
 export function Avatar({ user, size = 34 }: { user: User; size?: number }) {
-  const [broken, setBroken] = useState(false);
+
   const initials = (user.displayName || user.email || "?").split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
   return (
     <span className="avatar" style={{ width: size, height: size }}>
-      {user.photoURL && !broken
-        ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
-        : <span>{initials}</span>}
+      <span aria-hidden="true">{initials}</span>
     </span>
   );
 }

@@ -244,6 +244,7 @@ function ApplicationBuilder({ ws, analysis }: { ws: Workspace; analysis: JobAnal
   const [notice, setNotice] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const toast = useToast();
+  const [useAI, optIn] = useState(false);
   const doc = analysis.generated?.[kind];
 
   async function generate() {
@@ -252,7 +253,8 @@ function ApplicationBuilder({ ws, analysis }: { ws: Workspace; analysis: JobAnal
     setNotice(null);
     try {
       const name = profile?.displayName || user.displayName || "Your Name";
-      const result = await generateDocument(kind, { analysis, resume, profile, name });
+      const result = await generateDocument(kind, { analysis, resume, profile, name },useAI);
+      optIn(false);
       await saveGeneratedDoc(user.uid, analysis.id, kind, { text: result.text, source: result.source, createdAt: result.createdAt });
       if (result.notice) setNotice(result.notice);
     } catch (e) {
@@ -276,25 +278,26 @@ function ApplicationBuilder({ ws, analysis }: { ws: Workspace; analysis: JobAnal
   return (
     <section className="card panel builder">
       <div className="panel-head">
-        <h2 className="panel-title"><Sparkles size={18} /> AI application builder</h2>
+        <h2 className="panel-title"><Sparkles size={18} /> Application drafts</h2>
       </div>
-      <div className="tabs scroll" role="tablist">
+      <div className="tabs scroll" role="group">
         {GENERATED_KINDS.map((k) => (
-          <button key={k.kind} role="tab" aria-selected={kind === k.kind} className={kind === k.kind ? "active" : ""} onClick={() => { setKind(k.kind); setNotice(null); }}>
+          <button key={k.kind} aria-pressed={kind === k.kind} className={kind === k.kind ? "active" : ""} onClick={() => { setKind(k.kind); setNotice(null); }}>
             {k.label}{analysis.generated?.[k.kind] && <span className="dot" aria-label="generated" />}
           </button>
         ))}
       </div>
 
+      {resume && <label><input type="checkbox" checked={useAI} disabled={busy} onChange={e=>optIn(e.target.checked)}/> Use Google Gemini for this draft. Sends your name, headline, skill matches and excerpts of your resume and the posting to Google. Leave unchecked for a local template. Either draft is saved to your workspace.</label>}
       {!resume ? (
         <Alert tone="info">Upload your resume to generate tailored documents.</Alert>
       ) : busy ? (
-        <div className="doc-loading"><Spinner size={22} label="Drafting with Gemini…" /><div className="skeleton" /><div className="skeleton short" /><div className="skeleton" /></div>
+        <div className="doc-loading"><Spinner size={22} label="Preparing draft…" /><div className="skeleton" /><div className="skeleton short" /><div className="skeleton" /></div>
       ) : doc ? (
         <>
           {notice && <Alert tone="warn">{notice}</Alert>}
           <div className="doc-meta">
-            <span className={`badge ${doc.source === "ai" ? "badge-accent" : ""}`}>{doc.source === "ai" ? "Written by Gemini" : "Smart template"}</span>
+            <span className={`badge ${doc.source === "ai" ? "badge-accent" : ""}`}>{doc.source === "ai" ? "Written by Gemini" : "Local template"}</span>
             <span className="muted small">{timeAgo(doc.createdAt)}</span>
             <div className="doc-actions">
               <button className="btn btn-ghost btn-sm" onClick={copy}>{copied ? <><Check size={15} /> Copied</> : <><Copy size={15} /> Copy</>}</button>
