@@ -8,6 +8,17 @@ import { earlyCareer } from "../src/services/jobs/jobFiltering";
 import type { JobPosting } from "../src/services/jobs/types";
 vi.mock("../src/lib/firebase", () => ({ firebaseApp: {} }));
 const job = { company: "Example", jobTitle: "Analyst", jobDescription: "Python and SQL" };
+it("gives no credit for being unfamiliar with SQL", () => {
+  const result = analyzeJobMatch(analyzeResume("I am unfamiliar with SQL.", "test"), job);
+  expect(result.missingSkills).toContain("SQL");
+  expect(result.skillScore).toBe(0);
+});
+it("limits currently learning to the SQL clause", () => {
+  const text = "I used Python and am currently learning SQL.";
+  const review = reviewSkills(text, job.jobDescription);
+  expect(review.find((r) => r.skill === "Python")?.state).toBe("confirmed");
+  expect(review.find((r) => r.skill === "SQL")?.state).toBe("learning");
+});
 it.each([
   ["No experience with Python or SQL", []],
   ["Experienced in Python and SQL", ["Python", "SQL"]],

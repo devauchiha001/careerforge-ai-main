@@ -178,7 +178,7 @@ export function skillExcerpt(text: string, name: string): string | undefined {
 
 export type State = "confirmed" | "learning" | "uncertain" | "missing";
 export type Review = {skill:string; state:State; preferred:boolean; corrected?:boolean};
-const denial = /\b(no|not|never|without|zero|unable|haven’t|hasn’t|don’t|didn’t|lack(?:s|ing)?|haven't|hasn't|don't|didn't|cannot|neither)\b/i;
+const denial = /\b(no|not|never|without|unfamiliar with|zero|unable|haven’t|hasn’t|don’t|didn’t|lack(?:s|ing)?|haven't|hasn't|don't|didn't|cannot|neither)\b/i;
 const learning = /\b(learning|studying|beginner|training in|exploring|taking a course)\b/i;
 const uncertain = /\b(maybe|limited|some exposure|interested|wish|want|plan|hope|aspir|familiar|looking for|desired|seeking|unsure|basic knowledge)\w*\b/i;
 const preferred = /\b(preferred|bonus|optional|nice[- ]to[- ]have|plus|desirable)\b/i;
@@ -190,7 +190,7 @@ export function evidence(text:string, skill:string, job=false) {
   text=text.replace(/(?:https?:\/\/|www\.)\S+|[^\s@]+@[^\s@]+/gi,"[contact]");
   let best: {sentence:string; state:State; preferred:boolean; term:string} | undefined;
   let optional=false;
-  for (const raw of text.split(/\n|[;]|(?<=[.!?])\s+|\b(?:but|however|whereas|although)\b|(?:,|\band\b)\s*(?=(?:I\s+)?(?:currently |am |have )?(?:never|no |not |learning|studying|know |experienced|preferred|optional|required|must ))|(?<=required|mandatory|preferred|optional)\s*(?:,|\band\b)\s*/i)) {
+  for (const raw of text.split(/\n|[;]|(?<=[.!?])\s+|\b(?:but|however|whereas|although)\b|(?:,|\band\b)\s*(?=(?:I\s+)?(?:currently |am |have )?(?:never|no |not |(?:currently )?learning|studying|know |experienced|preferred|optional|required|must ))|(?<=required|mandatory|preferred|optional)\s*(?:,|\band\b)\s*/i)) {
     const sentence=raw.trim();
     if(job && /^(?:preferred|optional|bonus|nice to have|required|minimum|mandatory|must have)/i.test(sentence))
       optional=preferred.test(sentence);
