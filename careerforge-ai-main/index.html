@@ -7,6 +7,13 @@
     <meta name="theme-color" content="#0b0d14" />
     <title>CareerForge AI — Career optimization workspace</title>
     <link rel="icon" href="/forge.svg" />
+    <style>
+      html {background:#171b19;color:#fff9eb}
+      html[data-theme=light] {background:#f7f5ed;color:#1b211f}
+      .boot {position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;font:16px system-ui}
+      .boot a {color:inherit;visibility:hidden;animation:show-retry 0s 12s forwards !important}
+      @keyframes show-retry {to{visibility:visible}}
+    </style>
     <script>
       // Apply the saved theme before first paint to avoid a flash.
       (function () {
@@ -19,7 +26,15 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot" role="status">
+        <svg class="fold-progress" width="40" height="40" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M2 3h21l-4 5H2z"/><path d="M2 10h15l-4 5H2z"/><path d="M2 17h9l-4 5H2z"/>
+        </svg>
+        Opening CareerForge…
+        <a href="./">Taking too long? Retry</a>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

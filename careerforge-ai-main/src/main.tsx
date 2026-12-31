@@ -31,5 +31,10 @@ if (missing.length) {
         <App />
       </React.StrictMode>,
     );
+  }).catch(() => {
+    root.render(<main className="loading-screen" role="alert">
+      <p>CareerForge could not load. Check your connection.</p>
+      <button className="btn btn-primary" onClick={() => location.reload()}>Retry</button>
+    </main>);
   });
 }

@@ -2,22 +2,11 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import type { User } from "firebase/auth";
 import { Privacy } from "./components/Privacy";
 import { friendlyError } from "./lib/errors";
-import { Brand, Spinner, ToastProvider, useToast } from "./components/ui";
+import { Loading, PageBoundary, ToastProvider, useToast } from "./components/ui";
 import { useTheme } from "./hooks/theme";
 import Landing from "./pages/Landing";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
-
-function LoadingScreen({ label }: { label: string }) {
-  return (
-    <div className="loading-screen">
-      <div className="loader-mark">
-        <Brand compact />
-      </div>
-      <Spinner label={label} />
-    </div>
-  );
-}
 
 function needsSession() {
   try {
@@ -113,9 +102,9 @@ function AppContent() {
 
   if (user && allowed) {
     return (
-      <Suspense fallback={<LoadingScreen label="Opening your workspace…" />}>
+      <PageBoundary><Suspense fallback={<div className="loading-screen"><Loading label="Opening your workspace…"/></div>}>
         <Dashboard key={user.uid} user={user} onSignOut={handleSignOut} theme={theme} onToggleTheme={toggle} />
-      </Suspense>
+      </Suspense></PageBoundary>
     );
   }
   return (

@@ -49,7 +49,7 @@ export default function ApplicationsPage({ ws }: { ws: Workspace }) {
       <PageHeader
         eyebrow="Application tracker"
         title="Your applications"
-        text="Keep every application, interview and opportunity organized in one place."
+        text="Update a status or set a date to follow up."
         actions={<button className="btn btn-primary" onClick={() => setEditing("new")}><Plus size={16} /> Add application</button>}
       />
 

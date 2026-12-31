@@ -103,7 +103,7 @@ export default function ProfilePage({ ws, theme, onToggleTheme, onSignOut }: Pro
 
   return (
     <>
-      <PageHeader eyebrow="Account" title="Career profile" text="This information personalizes your analyses and generated documents." />
+      <PageHeader eyebrow="Account" title="Career profile" text="Choose the roles, locations and skills to use for job recommendations." />
 
       <form className="card panel form" onSubmit={submit}>
         <div className="profile-head">

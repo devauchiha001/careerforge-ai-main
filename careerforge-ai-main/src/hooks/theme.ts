@@ -12,7 +12,7 @@ export function useTheme() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0b0d14" : "#f7f8fc");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#171b19" : "#f7f5ed");
     try {
       if (remembersTheme()) localStorage.setItem("cf-theme", theme);
     } catch {
@@ -29,7 +29,7 @@ export function useTheme() {
     const r=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
     const vt=document.startViewTransition(change);
     vt.ready.then(()=>root.animate({clipPath:[0,r].map(v=>"circle("+v+"px at "+x+"px "+y+"px)")},
-      {duration:600,easing:"ease-in-out",pseudoElement:"::view-transition-new(root)"})).catch(()=>{});
+      {duration:285,easing:"cubic-bezier(.22,.7,.25,1)",pseudoElement:"::view-transition-new(root)"})).catch(()=>{});
   }, []);
   return { theme, toggle };
 }
