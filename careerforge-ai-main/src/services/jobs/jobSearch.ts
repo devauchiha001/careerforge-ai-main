@@ -13,32 +13,18 @@ function failure(provider: JobProvider, error: unknown): ProviderFailure {
   return { providerId: provider.id, providerName: provider.name, message };
 }
 
-function readCache(key: string): CachedJobs | null {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return null;
-    const cache = JSON.parse(raw) as Partial<CachedJobs>;
-    if (!Array.isArray(cache.jobs) || !Number.isFinite(cache.fetchedAt)) return null;
-    return {
-      jobs: cache.jobs,
-      fetchedAt: cache.fetchedAt!,
-      stale: cache.stale === true || Date.now() - cache.fetchedAt! >= CACHE_TTL,
-      providerIds: Array.isArray(cache.providerIds) ? cache.providerIds : [],
-      providerPages: cache.providerPages && typeof cache.providerPages === "object" ? cache.providerPages : {},
-      providerFailures: Array.isArray(cache.providerFailures) ? cache.providerFailures : [],
-      hasMore: cache.hasMore === true,
-    };
-  } catch {
+const cache = new Map<string,CachedJobs>();
+function readCache(key:string) {
+  const result=cache.get(key);
+  if (!result || Date.now()-result.fetchedAt >= CACHE_TTL) {
+    cache.delete(key);
     return null;
   }
+  return result;
 }
-
-function writeCache(key: string, result: CachedJobs) {
-  try {
-    localStorage.setItem(key, JSON.stringify(result));
-  } catch {
-    // Storage may be unavailable or full; the in-memory response remains usable.
-  }
+function writeCache(key:string,result:CachedJobs) {
+  cache.clear();
+  cache.set(key,result);
 }
 
 function canonicalUrl(job: JobPosting): string {
@@ -64,6 +50,7 @@ export function deduplicateJobs(jobs: JobPosting[]): JobPosting[] {
   const byUrl = new Map<string, string>();
   const byFingerprint = new Map<string, string>();
   for (const job of jobs) {
+    if(job.expiresAt && job.expiresAt<=Date.now()) continue;
     const url = canonicalUrl(job);
     const titleAndLocation = fingerprint(job);
     const existingKey = (url && byUrl.get(url)) || byFingerprint.get(titleAndLocation);

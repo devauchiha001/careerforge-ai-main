@@ -9,7 +9,10 @@ import type { Workspace } from "./Dashboard";
 export default function Overview({ ws }: { ws: Workspace }) {
   const { user, profile, resume, analyses, applications, savedJobs } = ws;
   const firstName = (profile?.displayName || user.displayName || "").split(" ")[0] || "there";
-  const latest = analyses[0];
+  const latest = analyses.find(a=>a.versionId && a.versionId===resume?.versionId);
+  const today=new Date();
+  const localDate=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  const due=applications.filter(a=>a.followUp && a.followUp<=localDate && !["offer","rejected"].includes(a.status));
   const interviews = applications.filter((a) => a.status === "interview" || a.status === "offer").length;
   const profileFields = [
     profile?.headline,
@@ -22,33 +25,36 @@ export default function Overview({ ws }: { ws: Workspace }) {
   const steps = [
     { done: !!resume, label: "Upload your resume", page: "resume" },
     { done: analyses.length > 0, label: "Analyze a job description", page: "match" },
-    { done: savedJobs.length > 0, label: "Discover and save a real job", page: "jobs" },
+    { done: savedJobs.length > 0, label: "Save a job", page: "jobs" },
     { done: applications.length > 0, label: "Track your first application", page: "applications" },
     { done: profileCompletion === 100, label: "Complete your career profile", page: "profile" },
   ];
+  const nextStep=steps.find(step=>!step.done);
   const doneCount = steps.filter((s) => s.done).length;
 
   return (
     <>
+
+      {!!due.length && <a className="follow" href="#/applications">Follow up today or overdue · {due.map(a=>a.company).join(", ")} →</a>}
       <PageHeader
-        eyebrow="Career workspace"
-        title={`Welcome, ${firstName}.`}
-        text={doneCount === steps.length ? "Your workspace is fully set up. Keep the momentum going." : "Your career optimization workspace is ready."}
+        eyebrow={today.toLocaleDateString(undefined,{weekday:"long", month:"long",day:"numeric"})}
+        title={<>Welcome, <em>{firstName}.</em></>}
+        text={nextStep ? "Next step · "+nextStep.label : "Review your matches and upcoming follow-ups."}
         actions={
-          <button className="btn btn-primary" onClick={() => navigate(resume ? "match" : "resume")}>
-            {resume ? <><Target size={18} /> Analyze a job</> : <><Upload size={18} /> Upload resume</>}
+          <button className="btn btn-primary" onClick={() => navigate(nextStep?.page || "match")}>
+            {resume ? <><ArrowRight size={18} /> {nextStep?.label || "Analyze a job"}</> : <><Upload size={18} /> Upload resume</>}
           </button>
         }
       />
 
-      <div className="stat-grid">
+      <div className="stat-grid desk-stats">
         <button className="card stat-card" onClick={() => navigate("resume")}>
           <span className="stat-label">Resume score</span>
           <strong className={resume ? `text-${scoreTone(resume.score)}` : ""}>{resume ? resume.score : "—"}</strong>
-          <small>{resume ? `${scoreLabel(resume.score)} · ${resume.skills.length} skills found` : "Upload a resume to get scored"}</small>
+          <small>{resume ? `${scoreLabel(resume.score)} · ${resume.skills.length} skill${resume.skills.length===1?"":"s"} found` : "Upload a resume to get scored"}</small>
         </button>
         <button className="card stat-card" onClick={() => navigate("match", latest?.id)}>
-          <span className="stat-label">Latest ATS match</span>
+          <span className="stat-label">Latest text match</span>
           <strong className={latest ? `text-${scoreTone(latest.score)}` : ""}>{latest ? `${latest.score}%` : "—"}</strong>
           <small>{latest ? `${latest.jobTitle}${latest.company ? ` · ${latest.company}` : ""}` : "Analyze a job to get your score"}</small>
         </button>
@@ -60,7 +66,7 @@ export default function Overview({ ws }: { ws: Workspace }) {
         <button className="card stat-card" onClick={() => navigate("jobs")}>
           <span className="stat-label">Saved jobs</span>
           <strong>{savedJobs.length}</strong>
-          <small>{savedJobs.length ? "Opportunities you saved" : "Explore real remote jobs"}</small>
+          <small>{savedJobs.length ? "Opportunities you saved" : "Browse openings"}</small>
         </button>
         <button className="card stat-card" onClick={() => navigate("profile")}>
           <span className="stat-label">Profile</span>
@@ -108,12 +114,12 @@ export default function Overview({ ws }: { ws: Workspace }) {
               })}
             </div>
           ) : (
-            <EmptyState icon={<BriefcaseBusiness size={22} />} title="No applications yet" text="Keep every application, interview and opportunity organized in one place." action={<button className="btn btn-secondary btn-sm" onClick={() => navigate("applications")}>Open tracker</button>} />
+            <EmptyState icon={<BriefcaseBusiness size={22} />} title="No applications yet" text="Track a job from a match or add one manually to set your first follow-up." action={<button className="btn btn-secondary btn-sm" onClick={() => navigate("applications")}>Open tracker</button>} />
           )}
         </section>
       </div>
 
-      <div className="workspace-grid">
+      <div className="workspace-grid desk-tools">
         <article className="card tool-card">
           <div className="icon-tile"><FileText size={20} /></div>
           <h3>Resume Analyzer</h3>
@@ -130,13 +136,13 @@ export default function Overview({ ws }: { ws: Workspace }) {
         <article className="card tool-card">
           <div className="icon-tile"><Search size={20} /></div>
           <h3>Related Jobs</h3>
-          <p>Discover real remote opportunities, ranked against your saved skills and target role.</p>
+          <p>Find openings from employers and job boards, ranked against your saved skills and target role.</p>
           <a className="link" href="#/jobs">Explore jobs <ArrowRight size={16} /></a>
         </article>
         <article className="card tool-card">
           <div className="icon-tile"><UserRound size={20} /></div>
           <h3>Career Profile</h3>
-          <p>Set your headline, target role and skills so every generated document sounds like you.</p>
+          <p>Set your target role, skills and location to personalize job rankings.</p>
           <a className="link" href="#/profile">Edit profile <ArrowRight size={16} /></a>
         </article>
       </div>

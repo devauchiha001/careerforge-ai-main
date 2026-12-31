@@ -1,4 +1,4 @@
-import { extractSkills } from "../../lib/skills";
+import { confirmedSkills, evidence, extractSkills } from "../../lib/skills";
 import type { CareerProfile, ResumeData } from "../../lib/database";
 import type { JobPosting, JobRecommendation } from "./types";
 
@@ -29,7 +29,7 @@ function listSkillSet(profile: CareerProfile | null, resume: ResumeData | null):
   return new Set([
     ...(profile?.technicalSkills ?? profile?.skills ?? []),
     ...(profile?.softSkills ?? []),
-    ...(resume?.skills ?? []),
+    ...(resume?.text ? confirmedSkills(resume.text) : resume?.skills ?? []),
   ].map((skill) => skill.toLowerCase()));
 }
 
@@ -68,6 +68,7 @@ function locationEligibility(job: JobPosting, profile: CareerProfile | null): Jo
 function workModeScore(job: JobPosting, profile: CareerProfile | null): number {
   const preference = profile?.remotePreference;
   if (!preference || preference === "any") return 70;
+  if (job.workMode === "Not specified") return 50;
   if (preference === "remote") return job.workMode === "Remote" ? 100 : 25;
   if (preference === "hybrid") return job.workMode === "Hybrid" ? 100 : 35;
   return job.workMode === "On-site" ? 100 : 20;
@@ -112,9 +113,9 @@ export function rankJob(
   job: JobPosting,
   profile: CareerProfile | null,
   resume: ResumeData | null,
+  candidateSkills = listSkillSet(profile, resume),
 ): JobRecommendation {
-  const candidateSkills = listSkillSet(profile, resume);
-  const jobSkills = [...new Set([...job.skills, ...extractSkills(job.description)])];
+  const jobSkills = [...new Set([...job.skills, ...extractSkills(job.description)])].filter(s=>evidence(job.description,s,true)?.state!=="missing");
   const matchedSkills = jobSkills.filter((skill) => candidateSkills.has(skill.toLowerCase()));
   const missingSkills = jobSkills.filter((skill) => !candidateSkills.has(skill.toLowerCase()));
   const skillScore = jobSkills.length ? Math.round((matchedSkills.length / jobSkills.length) * 100) : 60;
@@ -180,5 +181,6 @@ export function rankJobs(
   profile: CareerProfile | null,
   resume: ResumeData | null,
 ): JobRecommendation[] {
-  return jobs.map((job) => rankJob(job, profile, resume));
+  const skills=listSkillSet(profile,resume);
+  return jobs.map((job) => rankJob(job, profile, resume,skills));
 }

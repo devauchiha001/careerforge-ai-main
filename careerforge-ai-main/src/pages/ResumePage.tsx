@@ -12,6 +12,8 @@ export default function ResumePage({ ws }: { ws: Workspace }) {
   const { user, resume, profile } = ws;
   const [replacing, setReplacing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [previous,selectPrevious]=useState("");
+  const old=ws.versions?.find(v=>v.versionId===previous) ?? ws.versions?.[0];
   const [syncing, setSyncing] = useState(false);
   const toast = useToast();
 
@@ -21,7 +23,7 @@ export default function ResumePage({ ws }: { ws: Workspace }) {
         <PageHeader
           eyebrow="Resume analyzer"
           title={resume ? "Replace your resume" : "Upload your resume"}
-          text="We'll extract your skills, check ATS-readiness and score your resume. Parsing happens in your browser."
+          text="Replacing keeps the previous version for comparison. Your browser extracts the text. Saving a resume stores extracted text, contact details and checks in Firebase."
           actions={resume && <button className="btn btn-ghost" onClick={() => setReplacing(false)}>Cancel</button>}
         />
         <ResumeUploader
@@ -67,6 +69,17 @@ export default function ResumePage({ ws }: { ws: Workspace }) {
         }
       />
 
+      <details className="history">
+        <summary>Version history · {1+(ws.versions?.length || 0)} · Current {resume.versionId?.slice(0,8) || "legacy"}</summary>
+        {old ? <>
+          <label>Compare with <select className="input" value={old.versionId} onChange={e=>selectPrevious(e.target.value)}>
+            {ws.versions?.map(v=><option key={v.versionId} value={v.versionId}>{v.fileName} · {new Date(v.uploadedAt).toLocaleString()} · {v.versionId?.slice(0,8)}</option>)}
+          </select></label>
+          <div className="comparison">{[old,resume].map((v,i)=><div key={i}><h3>{i?"After":"Before"} · {v.score}/100</h3>
+            <p>{i?"Added":"Removed"} skills · {(v.skills||[]).filter(s=>!(i?old:resume).skills?.includes(s)).join(", ") || "None"}</p>
+            <pre className="doc">{v.text}</pre></div>)}</div>
+        </> : <p>Replace your resume to compare text, score and skills here.</p>}
+      </details>
       <div className="grid-resume">
         <section className="card panel score-panel">
           <ScoreRing score={resume.score} size={150} label="Resume score" />
@@ -83,7 +96,7 @@ export default function ResumePage({ ws }: { ws: Workspace }) {
         </section>
 
         <section className="card panel">
-          <div className="panel-head"><h2>ATS readiness checks</h2><span className="muted small">{resume.checks.length - failed.length}/{resume.checks.length} passed</span></div>
+          <div className="panel-head"><h2>Resume checks</h2><span className="muted small">{resume.checks.length - failed.length}/{resume.checks.length} passed</span></div>
           <ul className="checks">
             {[...failed, ...resume.checks.filter((c) => c.passed)].map((c) => (
               <li key={c.id} className={c.passed ? "pass" : "fail"}>
@@ -119,7 +132,7 @@ export default function ResumePage({ ws }: { ws: Workspace }) {
       <ConfirmDialog
         open={confirmDelete}
         title="Delete resume?"
-        text="Your resume text and analysis will be removed. Saved job matches and applications are kept."
+        text="Current and previous resume versions will be removed. Imported profile skills remain. Saved job matches and applications are kept."
         onClose={() => setConfirmDelete(false)}
         onConfirm={async () => {
           try {
@@ -160,7 +173,6 @@ function ResumeUploader({ uid, onDone }: { uid: string; onDone: () => void }) {
       await saveResume(uid, analyzeResume(text, fileName));
       onDone();
     } catch (e) {
-      console.error("Resume processing failed:", e);
       setError(friendlyError(e, "We couldn't process that resume."));
     } finally {
       setBusy(null);
@@ -179,9 +191,9 @@ function ResumeUploader({ uid, onDone }: { uid: string; onDone: () => void }) {
 
   return (
     <div className="card panel uploader">
-      <div className="tabs" role="tablist">
-        <button role="tab" aria-selected={mode === "upload"} className={mode === "upload" ? "active" : ""} onClick={() => setMode("upload")}><FileUp size={16} /> Upload file</button>
-        <button role="tab" aria-selected={mode === "paste"} className={mode === "paste" ? "active" : ""} onClick={() => setMode("paste")}><ClipboardPaste size={16} /> Paste text</button>
+      <div className="tabs" role="group">
+        <button aria-pressed={mode === "upload"} className={mode === "upload" ? "active" : ""} onClick={() => setMode("upload")}><FileUp size={16} /> Upload file</button>
+        <button aria-pressed={mode === "paste"} className={mode === "paste" ? "active" : ""} onClick={() => setMode("paste")}><ClipboardPaste size={16} /> Paste text</button>
       </div>
 
       {error && <Alert tone="error">{error}</Alert>}
@@ -195,9 +207,9 @@ function ResumeUploader({ uid, onDone }: { uid: string; onDone: () => void }) {
           onDragLeave={() => setDragging(false)}
           onDrop={onDrop}
         >
-          <input type="file" accept=".pdf,.txt,.md,application/pdf,text/plain" hidden onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
+          <input type="file" accept=".pdf,.txt,.md,application/pdf,text/plain" className="file-access" aria-label="Choose a resume file" onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
           <div className="icon-tile lg"><FileUp size={26} /></div>
-          <strong>Drop your resume here, or <span className="link">browse</span></strong>
+          <strong>Drop to analyze and save, or <span className="link">browse</span></strong>
           <span className="muted small">PDF or TXT · up to 8 MB</span>
         </label>
       ) : (
@@ -205,7 +217,7 @@ function ResumeUploader({ uid, onDone }: { uid: string; onDone: () => void }) {
           <textarea
             className="input textarea"
             rows={12}
-            placeholder="Paste the full text of your resume here…"
+            aria-label="Resume text" placeholder="Paste the full text of your resume here…"
             value={pasted}
             onChange={(e) => setPasted(e.target.value)}
           />

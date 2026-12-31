@@ -1,3 +1,4 @@
+import { remembersTheme } from "../lib/storage";
 import { useCallback, useEffect, useState } from "react";
 import { subscribeToUserData, type UserData } from "../lib/database";
 
@@ -12,13 +13,20 @@ export function useTheme() {
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0b0d14" : "#f7f8fc");
     try {
-      localStorage.setItem("cf-theme", theme);
+      if (remembersTheme()) localStorage.setItem("cf-theme", theme);
     } catch {
       /* storage may be unavailable in private mode */
     }
   }, [theme]);
 
-  const toggle = useCallback(() => setTheme((t) => (t === "dark" ? "light" : "dark")), []);
+  const toggle = useCallback(() => {
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const root = document.documentElement;
+      root.classList.add("theme-shift");
+      window.setTimeout(() => root.classList.remove("theme-shift"), 300);
+    }
+    setTheme(t => t === "dark" ? "light" : "dark");
+  }, []);
   return { theme, toggle };
 }
 
@@ -62,7 +70,6 @@ export function useUserData(uid: string) {
         setLoading(false);
       },
       (err) => {
-        console.error("Failed to load workspace data:", err);
         setError(err);
         setLoading(false);
       },

@@ -4,6 +4,8 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid",
+        "versions": {"$version": {".validate": "newData.hasChildren(['text','fileName','uploadedAt','versionId']) && newData.child('versionId').val() === $version", "text": {".validate": "newData.isString() && newData.val().length <= 50000"}}},
+        "retention": {".validate": "newData.hasChildren(['days','since']) && (newData.child('days').val() === 30 || newData.child('days').val() === 90) && newData.child('since').isNumber() && newData.child('since').val() <= now && ((newData.child('since').val() === data.child('since').val() && newData.child('days').val() === data.child('days').val()) || newData.child('since').val() >= now - 60000)"},
         "profile": {
           "email": { ".validate": "newData.isString() && newData.val().length <= 320" },
           "displayName": { ".validate": "newData.isString() && newData.val().length <= 120" }

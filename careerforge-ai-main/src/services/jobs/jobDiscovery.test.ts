@@ -201,3 +201,9 @@ describe("job filtering and match score", () => {
       .toHaveLength(0);
   });
 });
+
+it("filters company boards independently from remote aggregators", () => {
+  const direct = rankJob(validJob({source:"Twilio Careers"}), null, null);
+  const other = rankJob(validJob({source:"Himalayas"}), null, null);
+  expect(filterJobs([direct,other], {source:"direct"})).toEqual([direct]);
+});

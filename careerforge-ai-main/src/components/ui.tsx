@@ -6,7 +6,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <span className="brand">
       <span className="brand-mark" aria-hidden>
-        <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z" fill="currentColor" /></svg>
+        <svg viewBox="0 0 24 24" width="16" height="16"><path d="M2 3h21l-4 5H2zm0 7h15l-4 5H2zm0 7h9l-4 5H2z" fill="currentColor" /></svg>
       </span>
       {!compact && <span className="brand-name">CareerForge <span className="brand-ai">AI</span></span>}
     </span>
@@ -33,7 +33,7 @@ export function EmptyState({ icon, title, text, action }: { icon: ReactNode; tit
   );
 }
 
-export function PageHeader({ eyebrow, title, text, actions }: { eyebrow: string; title: string; text?: string; actions?: ReactNode }) {
+export function PageHeader({ eyebrow, title, text, actions }: { eyebrow: string; title: ReactNode; text?: string; actions?: ReactNode }) {
   return (
     <header className="page-header">
       <div>
@@ -77,8 +77,8 @@ export function ScoreRing({ score, size = 120, label }: { score: number; size?: 
 
 export function Progress({ value }: { value: number }) {
   return (
-    <div className={`progress tone-${scoreTone(value)}`} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
-      <span style={{ width: `${Math.max(2, Math.min(100, value))}%` }} />
+    <div className={`progress tone-${scoreTone(value)}`} role="progressbar" aria-label="Coverage" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
+      <span style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
     </div>
   );
 }
@@ -112,10 +112,19 @@ export function Modal({ open, title, onClose, children, footer, size = "md" }: {
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCloseRef.current();
+    const onKey = (e: KeyboardEvent) => {
+      if(e.key==="Escape") onCloseRef.current();
+      if(e.key!=="Tab" || !dialogRef.current) return;
+      const items = [...dialogRef.current.querySelectorAll<HTMLElement>("button:enabled,input:enabled,textarea:enabled,select:enabled,a[href],[tabindex='0']")].filter(el=>el.getClientRects().length);
+      if(!items.length) return;
+      const first=items[0],last=items[items.length-1];
+      if(!dialogRef.current.contains(document.activeElement) || document.activeElement===(e.shiftKey?first:last)){
+        e.preventDefault(); (e.shiftKey?last:first).focus();
+      }
+    };
     document.addEventListener("keydown", onKey);
     document.body.classList.add("no-scroll");
-    dialogRef.current?.querySelector<HTMLElement>("input, textarea, select, button.btn-primary")?.focus();
+    dialogRef.current?.querySelector<HTMLElement>("input, textarea, select, button")?.focus();
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.classList.remove("no-scroll");

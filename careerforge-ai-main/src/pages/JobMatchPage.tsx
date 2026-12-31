@@ -1,9 +1,11 @@
+import { DraftEditor } from "../components/DraftEditor";
+import { evidence, type State } from "../lib/skills";
 import { useState, type FormEvent } from "react";
 import { ArrowLeft, BriefcaseBusiness, Check, Copy, FileText, Lightbulb, Plus, RefreshCw, Sparkles, Target, Trash, WandSparkles } from "lucide-react";
 import { Alert, Chips, ConfirmDialog, EmptyState, PageHeader, Progress, ScoreRing, Spinner, timeAgo, useToast } from "../components/ui";
 import { navigate } from "../hooks/hooks";
 import { analyzeJobMatch, countWords, scoreLabel, scoreTone } from "../lib/analysis";
-import { GENERATED_KINDS, generateDocument } from "../lib/ai";
+import { GENERATED_KINDS, generateDocument, preview } from "../lib/ai";
 import { createAnalysis, createApplication, deleteAnalysis, saveGeneratedDoc, type GeneratedKind, type JobAnalysis } from "../lib/database";
 import { friendlyError } from "../lib/errors";
 import type { Workspace } from "./Dashboard";
@@ -21,7 +23,7 @@ export default function JobMatchPage({ ws, analysisId }: { ws: Workspace; analys
         />
       );
     }
-    return <AnalysisDetail ws={ws} analysis={analysis} />;
+    return <AnalysisDetail key={analysis.id} ws={ws} analysis={analysis} />;
   }
   return <MatchHome ws={ws} />;
 }
@@ -131,6 +133,20 @@ function AnalysisDetail({ ws, analysis }: { ws: Workspace; analysis: JobAnalysis
   const toast = useToast();
   const tracked = applications.find((a) => a.analysisId === analysis.id);
 
+  const stale=!analysis.versionId || analysis.versionId!==ws.resume?.versionId;
+  const [changes,setChanges]=useState<Record<string,State>>({});
+  const [running,setRunning]=useState(false);
+  async function recalculate() {
+    if(!ws.resume) return;
+    setRunning(true);
+    try {
+      const saved=Object.fromEntries((analysis.review||[]).filter(r=>r.corrected).map(r=>[r.skill,r.state]));
+      const next=analyzeJobMatch(ws.resume,analysis,stale ? {} : {...saved,...changes});
+      navigate("match",await createAnalysis(user.uid,next));
+    } catch {toast.error("Unable to recalculate. Try again.");}
+    finally {setRunning(false);}
+  }
+
   async function track() {
     setTracking(true);
     try {
@@ -138,7 +154,7 @@ function AnalysisDetail({ ws, analysis }: { ws: Workspace; analysis: JobAnalysis
         company: analysis.company || "Unknown company",
         role: analysis.jobTitle,
         status: "saved",
-        analysisId: analysis.id,
+        analysisId: analysis.id, versionId:analysis.versionId,
         score: analysis.score,
         notes: "",
       });
@@ -162,7 +178,7 @@ function AnalysisDetail({ ws, analysis }: { ws: Workspace; analysis: JobAnalysis
             {tracked ? (
               <button className="btn btn-secondary" onClick={() => navigate("applications")}><BriefcaseBusiness size={16} /> View in tracker</button>
             ) : (
-              <button className="btn btn-primary" onClick={track} disabled={tracking}>
+              <button className="btn btn-primary" onClick={track} disabled={tracking || stale}>
                 {tracking ? <Spinner size={16} /> : <Plus size={16} />} Track application
               </button>
             )}
@@ -171,9 +187,12 @@ function AnalysisDetail({ ws, analysis }: { ws: Workspace; analysis: JobAnalysis
         }
       />
 
+      {stale && <Alert tone="warn">This result belongs to an older or unversioned resume. Existing drafts are historical.
+        {ws.resume ? <button className="btn btn-secondary" onClick={recalculate} disabled={running}>Recalculate with current resume</button> : <a href="#/resume">Upload a resume</a>}
+      </Alert>}
       <div className="grid-resume">
         <section className="card panel score-panel">
-          <ScoreRing score={analysis.score} size={150} label="ATS match" />
+          <ScoreRing score={analysis.score} size={150} label="Text match" />
           <h2>{scoreLabel(analysis.score)} match</h2>
           <div className="sub-scores">
             <div><div className="row-between small"><span>Skills</span><b>{analysis.skillScore}%</b></div><Progress value={analysis.skillScore} /></div>
@@ -183,10 +202,29 @@ function AnalysisDetail({ ws, analysis }: { ws: Workspace; analysis: JobAnalysis
 
         <section className="card panel">
           <h2 className="panel-title">Skills</h2>
-          <h4 className="sub">Matched <span className="muted">({analysis.matchedSkills.length})</span></h4>
-          <Chips items={analysis.matchedSkills} tone="good" empty="No overlapping skills detected." />
-          <h4 className="sub">Missing <span className="muted">({analysis.missingSkills.length})</span></h4>
-          <Chips items={analysis.missingSkills} tone="bad" empty="You cover every skill we detected. 🎉" />
+          {stale ? <Chips items={analysis.matchedSkills}/> : <>
+            <p className="muted small">Confirmed required skills earn two points and preferred skills one. Skill coverage counts for 70% and wording for 30%. A single available measure counts for 100%. This is not a hiring prediction.</p>
+            {(["confirmed","learning","uncertain","missing"] as State[]).map(state=>{
+              const items=analysis.review?.filter(r=>r.state===state);
+              return !!items?.length && <div key={state}><h3 className="sub">{state} · {items.length}</h3>
+                {items.map(r=>{
+                  const hit=evidence(ws.resume!.text,r.skill);
+                  const parts=hit?.sentence.split(hit.term);
+                  return <div className="evidence" key={r.skill}>
+                    <label>{r.skill} · {r.preferred?"Preferred":"Required"}{r.corrected?" · corrected":""}
+                      <select className="input" value={changes[r.skill] ?? state} onChange={e=>setChanges({...changes,[r.skill]:e.target.value as State})}>
+                        {["confirmed","learning","uncertain","missing"].map(x=><option key={x}>{x}</option>)}
+                      </select>
+                    </label>
+                    <p>Resume · {hit && parts ? <>{parts[0]}<mark>{hit.term}</mark>{parts.slice(1).join(hit.term)}</> : "No mention found"}</p>
+                    <p className="muted">Job · {evidence(analysis.jobDescription,r.skill,true)?.sentence}</p>
+                  </div>;
+                })}</div>;
+            })}
+            {!analysis.review?.length && <p>No required or preferred skills detected. Review the original posting.</p>}
+            {!!analysis.review?.length && <button className="btn btn-secondary" disabled={running} onClick={recalculate}>Recalculate &amp; save new match</button>}
+            <p className="small muted">Only confirm skills you can demonstrate. Corrections apply to the new match.</p>
+          </>}
           <h4 className="sub">Keywords found</h4>
           <Chips items={analysis.matchedKeywords} tone="neutral" empty="None of the job's top keywords appear in your resume." />
           <h4 className="sub">Keywords to add</h4>
@@ -201,7 +239,8 @@ function AnalysisDetail({ ws, analysis }: { ws: Workspace; analysis: JobAnalysis
         </ol>
       </section>
 
-      <ApplicationBuilder ws={ws} analysis={analysis} />
+      {stale ? Object.values(analysis.generated || {}).map(doc=><details key={doc.createdAt}><summary>Archived draft</summary><pre className="doc">{doc.text}</pre></details>) :
+       Object.keys(changes).length ? <Alert tone="info">Recalculate to draft from your corrections.</Alert> : <ApplicationBuilder ws={ws} analysis={analysis} />}
 
       <ConfirmDialog
         open={confirmDelete}
@@ -229,6 +268,9 @@ function ApplicationBuilder({ ws, analysis }: { ws: Workspace; analysis: JobAnal
   const [notice, setNotice] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const toast = useToast();
+  const [consent,optIn] = useState("");
+  const prompt=resume ? preview(kind,{analysis,resume,profile,name:""}) : "";
+  const useAI=!!prompt && consent===prompt;
   const doc = analysis.generated?.[kind];
 
   async function generate() {
@@ -237,8 +279,9 @@ function ApplicationBuilder({ ws, analysis }: { ws: Workspace; analysis: JobAnal
     setNotice(null);
     try {
       const name = profile?.displayName || user.displayName || "Your Name";
-      const result = await generateDocument(kind, { analysis, resume, profile, name });
-      await saveGeneratedDoc(user.uid, analysis.id, kind, { text: result.text, source: result.source, createdAt: result.createdAt });
+      const result = await generateDocument(kind, { analysis, resume, profile, name },useAI);
+      optIn("");
+      await saveGeneratedDoc(user.uid, analysis.id, kind, { versionId:resume.versionId, text: result.text, source: result.source, createdAt: result.createdAt });
       if (result.notice) setNotice(result.notice);
     } catch (e) {
       toast.error(friendlyError(e));
@@ -261,32 +304,34 @@ function ApplicationBuilder({ ws, analysis }: { ws: Workspace; analysis: JobAnal
   return (
     <section className="card panel builder">
       <div className="panel-head">
-        <h2 className="panel-title"><Sparkles size={18} /> AI application builder</h2>
+        <h2 className="panel-title"><Sparkles size={18} /> Application drafts</h2>
       </div>
-      <div className="tabs scroll" role="tablist">
+      <div className="tabs scroll" role="group">
         {GENERATED_KINDS.map((k) => (
-          <button key={k.kind} role="tab" aria-selected={kind === k.kind} className={kind === k.kind ? "active" : ""} onClick={() => { setKind(k.kind); setNotice(null); }}>
+          <button disabled={busy} key={k.kind} aria-pressed={kind === k.kind} className={kind === k.kind ? "active" : ""} onClick={() => { optIn(""); setKind(k.kind); setNotice(null); }}>
             {k.label}{analysis.generated?.[k.kind] && <span className="dot" aria-label="generated" />}
           </button>
         ))}
       </div>
 
+      {resume && <><details><summary>Preview exact Gemini prompt</summary><pre className="doc">{prompt}</pre></details>
+      <label><input type="checkbox" checked={useAI} disabled={busy} onChange={e=>optIn(e.target.checked ? prompt:"")}/> Allow Gemini to order confirmed skill names for this draft only. Contact details and raw documents stay out of the prompt. Drafts are saved to your workspace.</label></>}
       {!resume ? (
         <Alert tone="info">Upload your resume to generate tailored documents.</Alert>
       ) : busy ? (
-        <div className="doc-loading"><Spinner size={22} label="Drafting with Gemini…" /><div className="skeleton" /><div className="skeleton short" /><div className="skeleton" /></div>
+        <div className="doc-loading"><Spinner size={22} label="Preparing draft…" /><div className="skeleton" /><div className="skeleton short" /><div className="skeleton" /></div>
       ) : doc ? (
         <>
           {notice && <Alert tone="warn">{notice}</Alert>}
           <div className="doc-meta">
-            <span className={`badge ${doc.source === "ai" ? "badge-accent" : ""}`}>{doc.source === "ai" ? "Written by Gemini" : "Smart template"}</span>
+            <span className={`badge ${doc.source === "ai" ? "badge-accent" : ""}`}>{doc.source === "ai" ? "Gemini ranked" : "Local template"}</span>
             <span className="muted small">{timeAgo(doc.createdAt)}</span>
             <div className="doc-actions">
-              <button className="btn btn-ghost btn-sm" onClick={copy}>{copied ? <><Check size={15} /> Copied</> : <><Copy size={15} /> Copy</>}</button>
+              <button className="btn btn-ghost btn-sm" onClick={copy}>{copied ? <><Check className="copy-tick" size={15} /> Copied</> : <><Copy size={15} /> Copy saved</>}</button>
               <button className="btn btn-ghost btn-sm" onClick={generate}><RefreshCw size={15} /> Regenerate</button>
             </div>
           </div>
-          <pre className="doc">{doc.text}</pre>
+          <DraftEditor key={kind+doc.createdAt} initial={doc.text} save={text=>saveGeneratedDoc(user.uid,analysis.id,kind,{...doc,text,edited:true,createdAt:Date.now()})}/>
         </>
       ) : (
         <div className="builder-empty">

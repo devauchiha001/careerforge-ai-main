@@ -1,3 +1,6 @@
+import { employers } from "../services/jobs/providers/employers";
+import { himalayasProvider } from "../services/jobs/providers/himalayas";
+import { jobicyProvider } from "../services/jobs/providers/jobicy";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, BriefcaseBusiness, ExternalLink, Filter,
@@ -30,6 +33,7 @@ export default function JobsPage({ ws, jobId }: Props) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [paginationError, setPaginationError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+
   const stale = feed?.stale ?? false;
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<ViewMode>("recommended");
@@ -46,6 +50,10 @@ export default function JobsPage({ ws, jobId }: Props) {
     return [ws.profile?.city, ws.profile?.region, country].filter(Boolean).join(", ");
   });
   const [employment, setEmployment] = useState("all");
+  const [days,setDays]=useState(0);
+  const place=location.split(",")[0].trim().toLowerCase();
+  const priority=["india","chennai","bengaluru","bangalore","hyderabad","pune","mumbai","delhi","noida","gurugram","kolkata","coimbatore"].includes(place) ? place : ws.profile?.country?.trim();
+  const providers=useMemo(()=>[...employers(priority),himalayasProvider,jobicyProvider],[priority]);
   const [level, setLevel] = useState("all");
   const [workMode, setWorkMode] = useState<WorkModeFilter>("all");
   const [source, setSource] = useState("all");
@@ -62,7 +70,7 @@ export default function JobsPage({ ws, jobId }: Props) {
     let mounted = true;
     setLoading(true);
     setError(null);
-    searchJobs()
+    searchJobs(providers)
       .then((result) => {
         if (!mounted) return;
         setFeed(result);
@@ -74,7 +82,7 @@ export default function JobsPage({ ws, jobId }: Props) {
       })
       .finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
-  }, []);
+  }, [providers]);
 
   async function loadNextPage() {
     if (!fetchedAt || loadingMore || !hasMore) return;
@@ -82,7 +90,7 @@ export default function JobsPage({ ws, jobId }: Props) {
     setPaginationError(null);
     try {
       if (!feed) return;
-      const result = await loadMoreJobs(feed);
+      const result = await loadMoreJobs(feed, providers);
       setFeed(result);
       if (result.providerFailures.length) setPaginationError("Some sources could not load another page. Other listings are still available; retry to continue.");
     } catch (cause) {
@@ -105,7 +113,7 @@ export default function JobsPage({ ws, jobId }: Props) {
       query,
       location,
       employment,
-      experienceLevel: level,
+      days, experienceLevel: level,
       skill,
       workMode,
       source,
@@ -126,7 +134,7 @@ export default function JobsPage({ ws, jobId }: Props) {
       if (sort === "salary") return (b.job.salaryValue ?? -1) - (a.job.salaryValue ?? -1);
       return b.overallScore - a.overallScore;
     });
-  }, [ranked, savedIds, trackedUrls, query, location, employment, level, workMode, source, skill, minimumMatch, salaryOnly, sort, similarTo, includeSaved]);
+  }, [ranked, savedIds, trackedUrls, query, location, days, employment, level, workMode, source, skill, minimumMatch, salaryOnly, sort, similarTo, includeSaved]);
 
   const selectedJob = jobId
     ? ranked.find((item) => item.job.id === jobId)
@@ -155,6 +163,7 @@ export default function JobsPage({ ws, jobId }: Props) {
 
   async function trackApplication(recommendation: JobRecommendation, markApplied = false): Promise<boolean> {
     const { job } = recommendation;
+    if(markApplied && job.expiresAt && job.expiresAt<=Date.now()){toast.error("This posting has expired."); return false;}
     setWorkingId(job.id);
     try {
       const existing = ws.applications.find((application) => application.url === job.applyUrl);
@@ -165,6 +174,7 @@ export default function JobsPage({ ws, jobId }: Props) {
         });
       } else if (!existing) {
         await createApplication(ws.user.uid, {
+          versionId:ws.resume?.versionId,
           company: job.company,
           role: job.title,
           status: markApplied ? "applied" : "saved",
@@ -236,7 +246,7 @@ export default function JobsPage({ ws, jobId }: Props) {
           onToggleSave={() => toggleSave(selectedJob)}
           onTrack={() => trackApplication(selectedJob)}
           onAnalyze={() => analyzeForApplication(selectedJob)}
-          onFindSimilar={() => document.getElementById("similar-jobs")?.scrollIntoView({ behavior: "smooth" })}
+          onFindSimilar={() => document.getElementById("similar-jobs")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant":"smooth" })}
           onOpenJob={(id) => navigate("jobs", id)}
         />
       : loading
@@ -259,11 +269,11 @@ export default function JobsPage({ ws, jobId }: Props) {
   return (
     <>
       <PageHeader
-        eyebrow="Real remote opportunities"
+        eyebrow="Job discovery"
         title="Related jobs"
-        text="Explore live remote listings ranked against the skills and target role in your career profile."
+        text="Explore employer and remote listings ranked against the skills and target role in your career profile."
         actions={
-          <button className="btn btn-secondary" title="Fetch updated listings from connected job sources" onClick={() => { setError(null); setLoading(true); searchJobs(undefined, true).then((result) => { setFeed(result); if (result.stale) setError("The feed could not be refreshed. Showing previously cached listings."); else if (result.providerFailures.length) setError("Some job sources are unavailable. Showing listings from the sources that responded."); }).catch((cause: unknown) => setError(friendlyError(cause))).finally(() => setLoading(false)); }}>
+          <button className="btn btn-secondary" title="Fetch updated listings from connected job sources" onClick={() => { setError(null); setLoading(true); searchJobs(providers, true).then((result) => { setFeed(result); if (result.stale) setError("The feed could not be refreshed. Showing previously cached listings."); else if (result.providerFailures.length) setError("Some job sources are unavailable. Showing listings from the sources that responded."); }).catch((cause: unknown) => setError(friendlyError(cause))).finally(() => setLoading(false)); }}>
           <RefreshCw size={16} /> Refresh listings
           </button>
         }
@@ -271,7 +281,7 @@ export default function JobsPage({ ws, jobId }: Props) {
 
       <div className="jobs-source-note">
         <Sparkles size={17} />
-        <span>Live listings from Jobicy and Himalayas. Listings are source-provided, never AI-generated. Use the source link to review eligibility and apply; CareerForge Match Scores are profile-based estimates, not employer decisions.</span>
+        <span>Choose direct employers for Greenhouse, Lever and Ashby listings. Jobicy and Himalayas also provide remote jobs. Use the source link to review eligibility and apply; CareerForge Match Scores are profile-based estimates, not employer decisions.</span>
       </div>
       {error && <Alert tone={stale ? "info" : "error"}>{error}{fetchedAt ? ` Last feed update: ${formatDate(fetchedAt)}.` : ""}</Alert>}
       {!!feed?.providerFailures.length && (
@@ -280,11 +290,11 @@ export default function JobsPage({ ws, jobId }: Props) {
         </Alert>
       )}
 
-      <div className="jobs-view-tabs tabs scroll" role="tablist" aria-label="Job list">
-        <button role="tab" aria-selected={view === "recommended"} className={view === "recommended" ? "active" : ""} onClick={() => { setView("recommended"); setSimilarTo(undefined); }}>
+      <div className="jobs-view-tabs tabs scroll" role="group" aria-label="Job list">
+        <button aria-pressed={view === "recommended"} className={view === "recommended" ? "active" : ""} onClick={() => { setView("recommended"); setSimilarTo(undefined); }}>
           Recommended <span className="count">{filters.length}</span>
         </button>
-        <button role="tab" aria-selected={view === "saved"} className={view === "saved" ? "active" : ""} onClick={() => { setView("saved"); setSimilarTo(undefined); }}>
+        <button aria-pressed={view === "saved"} className={view === "saved" ? "active" : ""} onClick={() => { setView("saved"); setSimilarTo(undefined); }}>
           Saved jobs <span className="count">{ws.savedJobs.length}</span>
         </button>
       </div>
@@ -301,7 +311,9 @@ export default function JobsPage({ ws, jobId }: Props) {
               <span>Search jobs</span>
               <span className="input-icon"><Search size={16} /><input className="input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Role, company, or keyword" /></span>
             </label>
-            <label className="field"><span>Eligible location</span><span className="input-icon"><MapPin size={16} /><input className="input" value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Worldwide, India, USA…" /></span></label>
+            <datalist id="places">{["India","Chennai","Bengaluru","Hyderabad","Pune","Mumbai","Delhi","Noida","Gurugram","Kolkata","Coimbatore"].map(city=><option key={city}>{city}</option>)}</datalist>
+            <label className="field">Posted within<select className="input" value={days} onChange={e=>setDays(Number(e.target.value))}><option value="0">Any date</option>{[1,7,14,30].map(d=><option key={d} value={d}>{d} days</option>)}</select></label>
+            <label className="field"><span>Eligible location</span><span className="input-icon"><MapPin size={16} /><input className="input" value={location} onChange={(event) => setLocation(event.target.value)} list="places" placeholder="Worldwide, India, USA…" /></span></label>
             <label className="field"><span>Employment type</span>
               <select className="input select" value={employment} onChange={(event) => setEmployment(event.target.value)}>
                 <option value="all">Any type</option>
@@ -311,6 +323,7 @@ export default function JobsPage({ ws, jobId }: Props) {
             <label className="field"><span>Experience level</span>
               <select className="input select" value={level} onChange={(event) => setLevel(event.target.value)}>
                 <option value="all">Any level</option>
+                <option value="fresher">Fresher</option><option value="junior">0–2 years minimum</option>
                 {uniqueValues(jobs.map((job) => job.experienceLevel)).map((item) => <option key={item} value={item}>{item}</option>)}
               </select>
             </label>
@@ -327,7 +340,7 @@ export default function JobsPage({ ws, jobId }: Props) {
             </label>
             <label className="field"><span>Job source</span>
               <select className="input select" value={source} onChange={(event) => setSource(event.target.value)}>
-                <option value="all">All connected sources</option>
+                <option value="all">All connected sources</option><option value="direct">Company careers only</option>
                 {uniqueValues(jobs.flatMap((job) => job.sources ?? [job.source])).map((item) => <option key={item} value={item}>{item}</option>)}
               </select>
             </label>
@@ -362,7 +375,7 @@ export default function JobsPage({ ws, jobId }: Props) {
       ) : view === "saved" && !currentRecommendations.length ? (
         <EmptyState icon={<Bookmark size={22} />} title="No saved jobs yet" text="Save a job posting to keep it here and track your interest." action={<button className="btn btn-secondary" onClick={() => setView("recommended")}>Browse recommendations</button>} />
       ) : view === "recommended" && !currentRecommendations.length ? (
-        <EmptyState icon={<Filter size={22} />} title={jobs.length ? "No jobs match these filters" : "No listings available"} text={jobs.length ? "Try broadening the search or lowering the minimum match score." : "The live job source returned no listings. Try again later."} action={jobs.length ? <button className="btn btn-secondary" onClick={() => { setQuery(""); setLocation(""); setEmployment("all"); setLevel("all"); setWorkMode("all"); setSkill(""); setMinimumMatch(0); setSalaryOnly(false); }}>Clear filters</button> : undefined} />
+        <EmptyState icon={<Filter size={22} />} title={jobs.length ? "No jobs match these filters" : "No listings available"} text={jobs.length ? "Try broadening the search or lowering the minimum match score." : "No listings were returned. Try again later."} action={jobs.length ? <button className="btn btn-secondary" onClick={() => { setQuery(""); setLocation(""); setEmployment("all"); setDays(0); setSource("all"); setLevel("all"); setWorkMode("all"); setSkill(""); setMinimumMatch(0); setSalaryOnly(false); }}>Clear filters</button> : undefined} />
       ) : (
         <>
           <div className="jobs-results-heading">
@@ -393,7 +406,7 @@ export default function JobsPage({ ws, jobId }: Props) {
         <div className="jobs-load-more">
           {paginationError && <Alert tone="error">{paginationError}</Alert>}
           <button className="btn btn-secondary" onClick={loadNextPage} disabled={loadingMore}>
-            {loadingMore ? <Spinner size={16} label="Loading more jobs…" /> : <>Load more real jobs <ArrowRight size={15} /></>}
+            {loadingMore ? <Spinner size={16} label="Loading more jobs…" /> : <>Load more jobs <ArrowRight size={15} /></>}
           </button>
           <span className="muted small">Additional listings load only when requested.</span>
         </div>
@@ -455,7 +468,7 @@ function JobCard({
         {job.experienceLevel && <span>{job.experienceLevel}</span>}
         {job.salary && <span>{job.salary}</span>}
         {!!job.timezoneRestrictions?.length && <span>Timezone limits: {job.timezoneRestrictions.join(", ")}</span>}
-        {job.postedAt && <span>Posted {timeAgo(job.postedAt)}</span>}
+        {job.expiresAt && job.expiresAt<=Date.now() ? <strong>Expired</strong> : job.postedAt ? <span>Posted {new Date(job.postedAt).toLocaleDateString()} · {timeAgo(job.postedAt)}</span> : <span>Date unavailable</span>}
       </div>
       <div className="job-source-badges">
         {(job.sourceLinks ?? [{ name: job.source, url: job.sourceUrl || job.applyUrl }]).map((link) => (
@@ -483,7 +496,7 @@ function JobCard({
       {saved && (
         <div className="saved-job-controls">
           <form className="saved-job-note" onSubmit={submitNotes}>
-            <label className="field"><span>Private note</span><input className="input" value={notes} maxLength={2000} onChange={(event) => { setNotes(event.target.value); setNotesSaved(false); }} placeholder="Add a reminder or recruiter detail" /></label>
+            <label className="field"><span>Saved note</span><input className="input" value={notes} maxLength={2000} onChange={(event) => { setNotes(event.target.value); setNotesSaved(false); }} placeholder="Add a reminder or recruiter detail" /></label>
             <button className="btn btn-secondary btn-sm" disabled={notesSaved || savingNotes}>{savingNotes ? <Spinner size={14} /> : "Save note"}</button>
           </form>
           {notesError && <span className="text-bad small">{notesError}</span>}
@@ -506,7 +519,7 @@ function JobCard({
         {existingApplication
           ? <button className="btn btn-ghost btn-sm" onClick={() => navigate("applications")}>In tracker</button>
           : <button className="btn btn-primary btn-sm" onClick={onTrack} disabled={working}>Add to tracker</button>}
-        <a className="btn btn-ghost btn-sm" href={job.applyUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
+        <a className="btn btn-ghost btn-sm" href={job.expiresAt && job.expiresAt<=Date.now()?undefined:job.applyUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
           Open listing <ExternalLink size={14} />
         </a>
       </div>
@@ -542,7 +555,7 @@ function JobDetail({
           <>
             <button className="btn btn-secondary" onClick={onToggleSave} disabled={working}>{isSaved ? <BookmarkCheck size={16} /> : <Bookmark size={16} />}{isSaved ? "Saved" : "Save job"}</button>
             <button className="btn btn-secondary" onClick={onFindSimilar}><Search size={15} /> Find similar</button>
-            <a className="btn btn-primary" href={job.applyUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Open listing <ExternalLink size={15} /></a>
+            <a className="btn btn-primary" href={job.expiresAt && job.expiresAt<=Date.now()?undefined:job.applyUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Open listing <ExternalLink size={15} /></a>
           </>
         }
       />
@@ -596,12 +609,12 @@ function JobDetail({
           <h2 className="panel-title">Why you might apply</h2>
           <p className="job-explanation">{recommendation.explanation}</p>
           {recommendation.missingSkills.length > 0 && <p className="muted small">Before applying, review the requirements for {recommendation.missingSkills.join(", ")} and highlight relevant learning or adjacent experience if accurate.</p>}
-          <p className="job-caveat">CareerForge Match Score estimates fit using available listing/profile data. It is not an employer ATS score, guarantee, or hiring decision. Unavailable requirement data receives a neutral score.</p>
+          <p className="job-caveat">CareerForge Match Score estimates fit using available listing/profile data. It is not an employer ATS score, guarantee, or hiring decision. Missing data may affect the score.</p>
         </section>
       </div>
 
       <section className="card panel">
-        <div className="panel-head"><h2>Job description</h2><a className="link small" href={job.applyUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Original posting <ExternalLink size={14} /></a></div>
+        <div className="panel-head"><h2>Job description</h2><a className="link small" href={job.expiresAt && job.expiresAt<=Date.now()?undefined:job.applyUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Original posting <ExternalLink size={14} /></a></div>
         {job.description ? <p className="job-full-description">{job.description}</p> : <p className="muted">The source did not provide a description. View the original posting for full details.</p>}
       </section>
 

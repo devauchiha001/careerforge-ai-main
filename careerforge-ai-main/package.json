@@ -5,12 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/notices.mjs",
     "test": "vitest run",
     "preview": "vite preview",
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "^6.0.0",
+    "@fontsource/instrument-serif": "^6.0.0",
+    "fflate": "^0.8.4",
     "firebase": "^13.0.0",
     "lucide-react": "^1.53.0",
     "pdfjs-dist": "^6.4.299",
