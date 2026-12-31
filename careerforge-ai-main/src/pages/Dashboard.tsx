@@ -82,7 +82,7 @@ export default function Dashboard({ user, onSignOut, theme, onToggleTheme }: Pro
 
   return (
     <div className="shell">
-      <aside className={`sidebar ${drawerOpen ? "open" : ""}`} aria-label="Main navigation">
+      <aside id="navigation" className={`sidebar ${drawerOpen ? "open" : ""}`} aria-label="Main navigation">
         <div className="sidebar-head">
           <a href="#/overview" className="brand-link"><Brand /></a>
           <button className="icon-btn show-mobile" onClick={() => setDrawerOpen(false)} aria-label="Close menu"><X size={20} /></button>
@@ -110,7 +110,7 @@ export default function Dashboard({ user, onSignOut, theme, onToggleTheme }: Pro
 
       <div className="main" inert={drawerOpen}>
         <header className="topbar">
-          <button className="icon-btn show-mobile" onClick={() => setDrawerOpen(true)} aria-label="Open menu"><Menu size={20} /></button>
+          <button aria-expanded={drawerOpen} aria-controls="navigation" className="icon-btn show-mobile" onClick={() => setDrawerOpen(true)} aria-label="Open menu"><Menu size={20} /></button>
           <span className="show-mobile"><Brand /></span>
           <div className="topbar-title hide-mobile">{NAV.find((n) => n.page === active)?.label}</div>
           <div className="topbar-actions">
@@ -131,7 +131,7 @@ export default function Dashboard({ user, onSignOut, theme, onToggleTheme }: Pro
             <div className="page-loading"><Spinner size={22} label="Loading your workspace…" /></div>
           ) : (
             <div className="page fade-up" key={active}>
-              <Suspense fallback={<Spinner label="Loading page…" />}>
+              <Suspense fallback={<div role="status">Loading page…<div className="skeleton"/><div className="skeleton short"/></div>}>
               {active === "admin" && adminUid === user.uid && <AdminPage key={user.uid} />}
               {active === "overview" && <Overview ws={ws} />}
               {active === "resume" && <ResumePage ws={ws} />}

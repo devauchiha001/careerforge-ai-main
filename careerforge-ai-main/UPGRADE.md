@@ -1,3 +1,5 @@
+> Historical V2 notes only. Use [V2.1 release checks](RELEASE-2.1.md) for this branch. No release is authorized.
+
 # CareerForge review build
 
 Use Node 22 for Firebase Functions. Builds and automated tests verified on Node 22.

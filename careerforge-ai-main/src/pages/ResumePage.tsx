@@ -12,6 +12,8 @@ export default function ResumePage({ ws }: { ws: Workspace }) {
   const { user, resume, profile } = ws;
   const [replacing, setReplacing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [previous,selectPrevious]=useState("");
+  const old=ws.versions?.find(v=>v.versionId===previous) ?? ws.versions?.[0];
   const [syncing, setSyncing] = useState(false);
   const toast = useToast();
 
@@ -21,7 +23,7 @@ export default function ResumePage({ ws }: { ws: Workspace }) {
         <PageHeader
           eyebrow="Resume analyzer"
           title={resume ? "Replace your resume" : "Upload your resume"}
-          text="Your browser extracts the text. Saving a resume stores extracted text, contact details and checks in Firebase."
+          text="Replacing keeps the previous version for comparison. Your browser extracts the text. Saving a resume stores extracted text, contact details and checks in Firebase."
           actions={resume && <button className="btn btn-ghost" onClick={() => setReplacing(false)}>Cancel</button>}
         />
         <ResumeUploader
@@ -67,6 +69,17 @@ export default function ResumePage({ ws }: { ws: Workspace }) {
         }
       />
 
+      <details className="history">
+        <summary>Version history · {1+(ws.versions?.length || 0)} · Current {resume.versionId?.slice(0,8) || "legacy"}</summary>
+        {old ? <>
+          <label>Compare with <select className="input" value={old.versionId} onChange={e=>selectPrevious(e.target.value)}>
+            {ws.versions?.map(v=><option key={v.versionId} value={v.versionId}>{v.fileName} · {new Date(v.uploadedAt).toLocaleString()} · {v.versionId?.slice(0,8)}</option>)}
+          </select></label>
+          <div className="comparison">{[old,resume].map((v,i)=><div key={i}><h3>{i?"After":"Before"} · {v.score}/100</h3>
+            <p>{i?"Added":"Removed"} skills · {(v.skills||[]).filter(s=>!(i?old:resume).skills?.includes(s)).join(", ") || "None"}</p>
+            <pre className="doc">{v.text}</pre></div>)}</div>
+        </> : <p>Replace your resume to compare text, score and skills here.</p>}
+      </details>
       <div className="grid-resume">
         <section className="card panel score-panel">
           <ScoreRing score={resume.score} size={150} label="Resume score" />
@@ -119,7 +132,7 @@ export default function ResumePage({ ws }: { ws: Workspace }) {
       <ConfirmDialog
         open={confirmDelete}
         title="Delete resume?"
-        text="Your resume text and analysis will be removed. Saved job matches and applications are kept."
+        text="Current and previous resume versions will be removed. Imported profile skills remain. Saved job matches and applications are kept."
         onClose={() => setConfirmDelete(false)}
         onConfirm={async () => {
           try {

@@ -1,5 +1,5 @@
 import type { JobAnalysis, ResumeCheck, ResumeData } from "./database";
-import { extractSkills } from "./skills";
+import { confirmedSkills, extractSkills, reviewSkills, type State } from "./skills";
 
 const MAX_STORED_TEXT = 40_000;
 
@@ -35,9 +35,9 @@ export function countWords(text: string) {
 // ---------- Resume ----------
 
 export function analyzeResume(rawText: string, fileName: string): ResumeData {
-  const text = rawText.replace(/\u0000/g, "").replace(/[ \t]+\n/g, "\n").trim();
+  const text = rawText.slice(0, MAX_STORED_TEXT).replace(/\u0000/g, "").replace(/[ \t]+\n/g, "\n").trim();
   const lower = text.toLowerCase();
-  const skills = extractSkills(text);
+  const skills = confirmedSkills(text);
   const wordCount = countWords(text);
 
   const contact = {
@@ -67,7 +67,7 @@ export function analyzeResume(rawText: string, fileName: string): ResumeData {
   const weights: Record<string, number> = { contact: 12, links: 6, experience: 14, education: 8, skills: 12, projects: 8, metrics: 14, verbs: 10, length: 8, keywords: 8 };
   const score = Math.round(checks.reduce((sum, c) => sum + (c.passed ? weights[c.id] : 0), 0));
 
-  return { fileName, text: text.slice(0, MAX_STORED_TEXT), skills, wordCount, score, checks, contact, uploadedAt: Date.now() };
+  return { versionId: crypto.randomUUID(), fileName, text: text.slice(0, MAX_STORED_TEXT), skills, wordCount, score, checks, contact, uploadedAt: Date.now() };
 }
 
 // ---------- Job match ----------
@@ -88,28 +88,34 @@ function topKeywords(jd: string, exclude: Set<string>, limit = 18) {
 }
 
 export function analyzeJobMatch(
-  resume: Pick<ResumeData, "text" | "skills">,
+  resume: Pick<ResumeData, "text" | "skills" | "versionId">,
   job: { jobTitle: string; company: string; jobDescription: string },
+  corrections: Record<string, State> = {},
 ): Omit<JobAnalysis, "id"> {
-  const jdSkills = extractSkills(job.jobDescription);
-  const resumeSkills = new Set(resume.text.trim() ? extractSkills(resume.text) : resume.skills);
-  const matchedSkills = jdSkills.filter((s) => resumeSkills.has(s));
-  const missingSkills = jdSkills.filter((s) => !resumeSkills.has(s));
-
-  const skillWords = new Set(jdSkills.flatMap((s) => s.toLowerCase().split(/\s+/)));
+  job={...job,jobDescription:job.jobDescription.slice(0,MAX_STORED_TEXT)};
+  const review = reviewSkills(resume.text,job.jobDescription,corrections);
+  const matchedSkills = review.filter(r=>r.state==="confirmed").map(r=>r.skill);
+  const missingSkills = review.filter(r=>r.state==="missing").map(r=>r.skill);
+  const skillWords = new Set(extractSkills(job.jobDescription).flatMap(s=>s.toLowerCase().split(/\s+/)));
   const keywords = topKeywords(job.jobDescription, skillWords);
   const resumeStems = new Set(tokens(resume.text).map(stem));
   const matchedKeywords = keywords.filter((k) => resumeStems.has(k.key)).map((k) => k.word);
   const missingKeywords = keywords.filter((k) => !resumeStems.has(k.key)).map((k) => k.word);
 
-  const skillScore = jdSkills.length ? matchedSkills.length / jdSkills.length : 0;
+  const weight = (r:typeof review[number])=>r.preferred ? 1 : 2;
+  const total = review.reduce((sum,r)=>sum+weight(r),0);
+  const skillScore = review.reduce((sum,r)=>sum+(r.state==="confirmed" ? weight(r):0),0)/(total || 1);
   const keywordScore = keywords.length ? matchedKeywords.length / keywords.length : 0;
-  const score = Math.round(100 * (jdSkills.length ? 0.7 * skillScore + 0.3 * keywordScore : keywordScore));
+  const score = Math.round(100 * (total ? keywords.length ? .7*skillScore+.3*keywordScore : skillScore : keywordScore));
 
   const yearsMatch = job.jobDescription.match(/(\d{1,2})\s*\+?\s*(?:-|–|to)?\s*(?:\d{1,2}\s*)?\+?\s*years?/i);
   const yearsRequired = yearsMatch ? Number(yearsMatch[1]) : undefined;
 
   const suggestions: string[] = [];
+  const first = review.find(r=>!r.preferred && r.state==="confirmed");
+  if(first) suggestions.push(`For ${job.jobTitle}, show how you used ${first.skill}. Describe a real task, the decision you made and the result you can verify.`);
+  const studying=review.filter(r=>r.state==="learning").map(r=>r.skill);
+  if(studying.length) suggestions.push(`Label ${listJoin(studying)} as in progress. Avoid presenting coursework as work experience.`);
   if (missingSkills.length) {
     suggestions.push(`If you have experience with ${listJoin(missingSkills.slice(0, 4))}, add it to your Skills section and show it in a bullet point.`);
   }
@@ -126,9 +132,10 @@ export function analyzeJobMatch(
     suggestions.push(`If accurate, mention the role “${job.jobTitle}” in your summary.`);
   }
   if (score >= 75) suggestions.push("Review the requirements and tailor your cover letter if you decide to apply.");
-  else if (score < 45) suggestions.push("This is a stretch role. Consider building a small project that demonstrates the missing skills.");
+  else if (score < 45) suggestions.push("Review the evidence before deciding whether to apply. This score measures wording only.");
 
   return {
+    review, versionId:resume.versionId,
     jobTitle: job.jobTitle.trim() || "Untitled role",
     company: job.company.trim(),
     jobDescription: job.jobDescription.trim().slice(0, MAX_STORED_TEXT),

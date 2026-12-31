@@ -1,4 +1,4 @@
-import { get, onValue, push, ref, remove, set, update } from "firebase/database";
+import { runTransaction, get, onValue, push, ref, remove, set, update } from "firebase/database";
 import { database } from "./firebase";
 import type { JobPosting, SavedJob, SavedJobStatus } from "../services/jobs/types";
 
@@ -27,6 +27,7 @@ export type CareerProfile = {
 export type ResumeCheck = { id: string; label: string; passed: boolean; tip: string };
 
 export type ResumeData = {
+  versionId?: string;
   fileName: string;
   text: string;
   skills: string[];
@@ -39,9 +40,10 @@ export type ResumeData = {
 
 export type GeneratedKind = "coverLetter" | "recruiterMessage" | "summary" | "interview" | "applicationIntro" | "whyHire";
 
-export type GeneratedDoc = { text: string; source: "ai" | "template"; createdAt: number };
+export type GeneratedDoc = { versionId?: string; edited?:boolean; text: string; source: "ai" | "template"; createdAt: number };
 
 export type JobAnalysis = {
+  versionId?: string; review?: import("./skills").Review[];
   id: string;
   jobTitle: string;
   company: string;
@@ -63,6 +65,9 @@ export const APPLICATION_STATUSES = ["saved", "applied", "interview", "offer", "
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 
 export type Application = {
+  versionId?: string;
+  followUp?:string;
+  timeline?: {status:ApplicationStatus; at:number; appliedOn?:string}[];
   id: string;
   company: string;
   role: string;
@@ -79,6 +84,7 @@ export type Application = {
 };
 
 export type UserData = {
+  versions?:ResumeData[];
   profile: CareerProfile | null;
   resume: ResumeData | null;
   analyses: JobAnalysis[];
@@ -121,6 +127,11 @@ function normaliseAnalysis(id: string, raw: Record<string, unknown>): JobAnalysi
   };
 }
 
+// Older records have no stored ID. Use their upload timestamp consistently until replacement.
+function versionOf(row:ResumeData) {
+  return row.versionId || (Number.isFinite(row.uploadedAt) ? "legacy-"+row.uploadedAt : undefined);
+}
+
 function normalise(raw: Record<string, any> | null): UserData {
   const profile = raw?.profile ? {
     ...raw.profile,
@@ -137,7 +148,7 @@ function normalise(raw: Record<string, any> | null): UserData {
       : arr<string>(raw.profile.skills),
   } : null;
   const resume = raw?.resume
-    ? { ...raw.resume, skills: arr<string>(raw.resume.skills), checks: arr<ResumeCheck>(raw.resume.checks), contact: raw.resume.contact || {} }
+    ? { ...raw.resume, versionId:versionOf(raw.resume), skills: arr<string>(raw.resume.skills), checks: arr<ResumeCheck>(raw.resume.checks), contact: raw.resume.contact || {} }
     : null;
   const analyses = Object.entries<Record<string, unknown>>(raw?.analyses || {})
     .map(([id, a]) => normaliseAnalysis(id, a))
@@ -171,7 +182,7 @@ function normalise(raw: Record<string, any> | null): UserData {
       } as SavedJob];
     })
     .sort((a, b) => b.updatedAt - a.updatedAt);
-  return { profile, resume, analyses, applications, savedJobs };
+  return { versions: Object.values<ResumeData>(raw?.versions || {}).sort((a,b)=>b.uploadedAt-a.uploadedAt), profile, resume, analyses, applications, savedJobs };
 }
 
 /** Streams everything stored for a user. Returns an unsubscribe function. */
@@ -198,11 +209,20 @@ export async function getCareerProfile(uid: string) {
 // ---------- Resume ----------
 
 export async function saveResume(uid: string, resume: ResumeData) {
-  await set(userRef(uid, "resume"), clean(resume));
+  const key = crypto.randomUUID();
+  await runTransaction(userRef(uid), raw=>{
+    const data=raw || {};
+    if(data.resume){
+      const versionId=versionOf(data.resume) || key;
+      data.versions={...data.versions,[versionId]:{...data.resume,versionId}};
+    }
+    data.resume=clean({...resume,versionId:resume.versionId || key});
+    return data;
+  }, {applyLocally:false});
 }
 
 export async function deleteResume(uid: string) {
-  await remove(userRef(uid, "resume"));
+  await update(userRef(uid), {resume:null,versions:null});
 }
 
 // ---------- Job analyses ----------
@@ -214,7 +234,14 @@ export async function createAnalysis(uid: string, analysis: Omit<JobAnalysis, "i
 }
 
 export async function saveGeneratedDoc(uid: string, analysisId: string, kind: GeneratedKind, doc: GeneratedDoc) {
-  await set(userRef(uid, `analyses/${analysisId}/generated/${kind}`), clean(doc));
+  const path=userRef(uid);
+  const result=await runTransaction(path, data=>{
+    if(!doc.versionId || !data?.resume || versionOf(data.resume)!==doc.versionId || data?.analyses?.[analysisId]?.versionId!==doc.versionId) return;
+    const analysis=data.analyses[analysisId];
+    analysis.generated={...analysis.generated,[kind]:clean(doc)};
+    return data;
+  },{applyLocally:false});
+  if(!result.committed) throw Error("Resume changed. Recalculate the match.");
 }
 
 export async function deleteAnalysis(uid: string, analysisId: string) {
@@ -228,12 +255,22 @@ export type ApplicationInput = Omit<Application, "id" | "createdAt" | "updatedAt
 export async function createApplication(uid: string, input: ApplicationInput) {
   const now = Date.now();
   const node = push(userRef(uid, "applications"));
-  await set(node, clean({ ...input, createdAt: now, updatedAt: now }));
+  await set(node, clean({ ...input, timeline:[{status:input.status,at:now,appliedOn:input.appliedOn}], createdAt: now, updatedAt: now }));
   return node.key!;
 }
 
 export async function updateApplication(uid: string, id: string, changes: Partial<ApplicationInput>) {
-  await update(userRef(uid, `applications/${id}`), clean({ ...changes, updatedAt: Date.now() }));
+  const path=userRef(uid, `applications/${id}`);
+  await get(path);
+  const result=await runTransaction(path, (row:Application|null)=>{
+    if(!row) return;
+    const now=Date.now();
+    const timeline=row.timeline ?? [{status:row.status,at:row.updatedAt,appliedOn:row.appliedOn}];
+    if(changes.status && changes.status!==row.status)
+      timeline.push({status:changes.status,at:now,appliedOn:changes.appliedOn ?? row.appliedOn});
+    return clean({...row,...changes,timeline,updatedAt:now});
+  });
+  if(!result.committed) throw Error("Application no longer available.");
 }
 
 export async function deleteApplication(uid: string, id: string) {
@@ -269,5 +306,5 @@ export async function deleteSavedJob(uid: string, id: string) {
 
 /** Removes workspace data but keeps the basic account profile and preferences. */
 export async function clearWorkspace(uid: string) {
-  await update(userRef(uid), { resume: null, analyses: null, applications: null, savedJobs: null });
+  await update(userRef(uid), { resume: null, versions:null, analyses: null, applications: null, savedJobs: null });
 }

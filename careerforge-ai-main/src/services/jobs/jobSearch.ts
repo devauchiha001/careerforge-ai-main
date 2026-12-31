@@ -50,6 +50,7 @@ export function deduplicateJobs(jobs: JobPosting[]): JobPosting[] {
   const byUrl = new Map<string, string>();
   const byFingerprint = new Map<string, string>();
   for (const job of jobs) {
+    if(job.expiresAt && job.expiresAt<=Date.now()) continue;
     const url = canonicalUrl(job);
     const titleAndLocation = fingerprint(job);
     const existingKey = (url && byUrl.get(url)) || byFingerprint.get(titleAndLocation);
