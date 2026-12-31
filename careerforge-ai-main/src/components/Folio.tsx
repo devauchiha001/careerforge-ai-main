@@ -49,9 +49,11 @@ export default function Folio() {
         c.stroke(path);
       }
     }
+    let activeUntil=performance.now()+(innerWidth<760?1300:3200);
     function tick(now: number) {
       if (!visible || reduce.matches || paused) return;
-      if (now-last >= 32) {
+      if(now>activeUntil){frame=0;return}
+      if (now-last >= 40) {
         phase += Math.min(50,now-last)*.00085;
         last = now;
         turn += (target-turn)*.11;
@@ -60,21 +62,30 @@ export default function Folio() {
       frame = requestAnimationFrame(tick);
     }
     function reset() {
-      cancelAnimationFrame(frame);
+      cancelAnimationFrame(frame); frame=0;
+      activeUntil=performance.now()+(innerWidth<760?1300:3200);
+      const pixels=Math.max(320,Math.min(innerWidth<760?440:850,Math.round(canvas.clientWidth*1.35)));
+      canvas.width=canvas.height=pixels;
       draw();
       if (visible && !reduce.matches && !paused) frame = requestAnimationFrame(tick);
     }
-    function move(e: PointerEvent) { target = (e.offsetX / canvas.clientWidth - .5)*1.7; }
-    function leave() { target = 0; }
+    function wake(){
+      activeUntil=performance.now()+2400;
+      if(!frame&&visible&&!reduce.matches&&!paused) frame=requestAnimationFrame(tick)
+    }
+    function move(e: PointerEvent) { wake();target = (e.offsetX / canvas.clientWidth - .5)*1.7; }
+    function leave() { wake();target = 0; }
     const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; reset(); });
     observer.observe(canvas);
+    const resize=new ResizeObserver(reset);
+    resize.observe(canvas);
     canvas.addEventListener("pointermove",move);
     canvas.addEventListener("pointerleave",leave);
     reduce.addEventListener("change",reset);
     reset();
     return () => {
-      observer.disconnect();
-      cancelAnimationFrame(frame);
+      observer.disconnect();resize.disconnect();
+      cancelAnimationFrame(frame); frame=0;
       reduce.removeEventListener("change",reset);
       canvas.removeEventListener("pointermove",move);
       canvas.removeEventListener("pointerleave",leave);

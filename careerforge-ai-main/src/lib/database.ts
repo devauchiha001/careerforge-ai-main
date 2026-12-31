@@ -252,8 +252,23 @@ export async function deleteAnalysis(uid: string, analysisId: string) {
 
 export type ApplicationInput = Omit<Application, "id" | "createdAt" | "updatedAt">;
 
-export async function createApplication(uid: string, input: ApplicationInput) {
+const pendingSaves = new Map<string,Promise<string>>();
+export async function createApplication(uid: string, input: ApplicationInput, requestId?:string) {
   const now = Date.now();
+  const source=input.analysisId ? "match-"+input.analysisId : requestId;
+  if(source){
+    if(!/^[a-zA-Z0-9_-]{1,180}$/.test(source)) throw Error("Invalid application reference.");
+    const record=userRef(uid,"applications/"+source);
+    const key = JSON.stringify([uid,source]);
+    const pending = pendingSaves.get(key);
+    if (pending) return pending;
+    const write = runTransaction(record, current => current === null
+      ? clean({...input, timeline:[{status:input.status,at:now,appliedOn:input.appliedOn}],createdAt:now,updatedAt:now})
+      : undefined, {applyLocally:false}).then(() => source);
+    pendingSaves.set(key,write);
+    try { return await write; }
+    finally { pendingSaves.delete(key); }
+  }
   const node = push(userRef(uid, "applications"));
   await set(node, clean({ ...input, timeline:[{status:input.status,at:now,appliedOn:input.appliedOn}], createdAt: now, updatedAt: now }));
   return node.key!;

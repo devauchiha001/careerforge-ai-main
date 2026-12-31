@@ -1,7 +1,7 @@
 import { extractSkills, evidence } from "./skills";
 import type { CareerProfile, GeneratedDoc, GeneratedKind, JobAnalysis, ResumeData } from "./database";
-import { GEMINI_MODEL } from "./env";
-import { firebaseApp } from "./firebase";
+import { functions } from "./firebase";
+import { httpsCallable } from "firebase/functions";
 import { listJoin } from "./analysis";
 
 export const GENERATED_KINDS: { kind: GeneratedKind; label: string; description: string }[] = [
@@ -117,12 +117,9 @@ export async function generateDocument(
   const base = { versionId: context.resume.versionId, createdAt: Date.now(), text: draft(kind, context) };
   if (!useAI) return { ...base, source: "template" };
   try {
-    const { getAI, getGenerativeModel, GoogleAIBackend } = await import("firebase/ai");
-    const model = getGenerativeModel(getAI(firebaseApp, { backend: new GoogleAIBackend() }), {
-      model: GEMINI_MODEL,
-    });
-    const result = await model.generateContent(preview(kind, context));
-    const order = JSON.parse(result.response.text());
+    const skills=approved(context);
+    if (!skills.length) return { ...base, source:"template" };
+    const {data:order}=await httpsCallable<{skills:string[],kind:string},string[]>(functions,"rankSkills",{timeout:18000})({skills,kind});
     if (!Array.isArray(order) || order.some((s) => !approved(context).includes(s))) throw Error();
     return { ...base, text: draft(kind, context, order), source: "ai" };
   } catch {

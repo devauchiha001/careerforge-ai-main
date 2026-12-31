@@ -182,7 +182,7 @@ export default function JobsPage({ ws, jobId }: Props) {
           location: job.location,
           source: job.source,
           appliedOn: markApplied ? new Date().toISOString().slice(0, 10) : undefined,
-        });
+        }, "job-"+Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(job.applyUrl))),b=>b.toString(16).padStart(2,"0")).join(""));
       }
       toast.success(markApplied ? "Marked as applied and updated your tracker." : "Added to your application tracker.");
       return true;

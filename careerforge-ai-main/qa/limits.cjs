@@ -1,0 +1,17 @@
+const assert=require("node:assert/strict")
+process.env.FIREBASE_DATABASE_EMULATOR_HOST="127.0.0.1:9011"
+process.env.FIREBASE_CONFIG=JSON.stringify({projectId:"demo-cf",databaseURL:"https://demo-cf.firebaseio.com"})
+const {rank}=require("../functions/lib/ranking")
+const {rankSkills}=require("../functions/lib/index")
+;(async()=>{
+  await assert.rejects(rankSkills.run({data:{skills:["SQL"],kind:"summary"}}),{code:"unauthenticated"})
+  const send=(uid,skills=["SQL"],fn=async s=>s)=>rank(uid,skills,"summary",fn)
+  await assert.rejects(send("sample",["private@example.invalid"]),{code:"invalid-argument"})
+  await assert.rejects(send("sample",["SQL"],async()=>["Java"]),{code:"unavailable"})
+  const result=await Promise.allSettled(Array.from({length:7},()=>send("quota")))
+  assert.equal(result.filter(x=>x.status==="fulfilled").length,6)
+  assert.equal(result.find(x=>x.status==="rejected").reason.code,"resource-exhausted")
+  assert.deepEqual(await send("other"),["SQL"])
+  console.log("PASS login, validation, invalid response, 6/7 allowed, second user unaffected")
+  process.exit(0)
+})().catch(e=>{console.error(e.message);process.exit(1)})

@@ -13,6 +13,7 @@ export async function cleanup(user: User) {
   if (purgeExpired(snapshot.val(), now))
     await runTransaction(path, (data) => purgeExpired(data, now), { applyLocally: false });
 }
+export const readLimit = (user: User) => get(policyRef(user));
 export function policyRef(user: User) {
   return ref(database, "users/" + user.uid + "/retention");
 }

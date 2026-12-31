@@ -76,6 +76,11 @@ import { purgeExpired } from "./retention.js";
 export const expireWorkspaces = onSchedule({
   schedule:"every day 03:00", timeZone:"UTC", timeoutSeconds:540, maxInstances:1, retryCount:2,
 }, async ()=>{
+  const limits=getDatabase().ref("rankLimits");
+  const expired=await limits.orderByKey().endAt(String(Math.floor(Date.now()/60000)-2)).get();
+  const removals:Record<string,null>={};
+  expired.forEach(item=>{removals[item.key!]=null;});
+  if(Object.keys(removals).length) await limits.update(removals);
   const users=getDatabase().ref("users");
   const now=Date.now();
   let cursor="";
@@ -91,3 +96,5 @@ export const expireWorkspaces = onSchedule({
     cursor=keys.length===10 ? keys[keys.length-1] : "";
   } while(cursor);
 });
+
+export { rankSkills } from "./ranking.js";

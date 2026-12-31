@@ -12,5 +12,3 @@ export function getMissingEnv(): string[] {
     .filter(([, value]) => !value || !String(value).trim())
     .map(([name]) => name);
 }
-
-export const GEMINI_MODEL = import.meta.env.VITE_GEMINI_MODEL?.trim() || "gemini-3.5-flash";

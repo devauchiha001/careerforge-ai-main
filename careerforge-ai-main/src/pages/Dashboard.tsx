@@ -1,9 +1,11 @@
+import {AnimatePresence,motion,useReducedMotion} from "framer-motion";
+import {ThemeGlyph} from "../components/Motion";
 import { Privacy } from "../components/Privacy";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { onIdTokenChanged } from "firebase/auth";
 import { auth } from "../lib/firebase";
 import type { User } from "firebase/auth";
-import { BriefcaseBusiness, FileText, LayoutDashboard, LogOut, Shield, Menu, Moon, Search, Sun, Target, UserRound, X } from "lucide-react";
+import { BriefcaseBusiness, FileText, LayoutDashboard, LogOut, Shield, Menu, Search, Target, UserRound, X } from "lucide-react";
 import { Alert, Brand, Spinner } from "../components/ui";
 import { navigate, useHashRoute, useUserData, type Theme } from "../hooks/hooks";
 import { friendlyError } from "../lib/errors";
@@ -47,6 +49,7 @@ export default function Dashboard({ user, onSignOut, theme, onToggleTheme }: Pro
     });
     return () => { sequence++; stop(); };
   }, [user.uid]);
+  const reduce=useReducedMotion();
   const NAV = adminUid === user.uid ? [...baseNav, {page:"admin", label:"Admin", icon:Shield}] : baseNav;
   const active = NAV.some((n) => n.page === route.page) ? route.page : "overview";
   const ws: Workspace = { ...data, user };
@@ -84,12 +87,12 @@ export default function Dashboard({ user, onSignOut, theme, onToggleTheme }: Pro
     <div className="shell">
       <aside id="navigation" className={`sidebar ${drawerOpen ? "open" : ""}`} aria-label="Main navigation">
         <div className="sidebar-head">
-          <a href="#/overview" className="brand-link"><Brand /></a>
+          <a onClick={() => setDrawerOpen(false)} href="#/overview" className="brand-link"><Brand /></a>
           <button className="icon-btn show-mobile" onClick={() => setDrawerOpen(false)} aria-label="Close menu"><X size={20} /></button>
         </div>
         <nav className="side-nav">
           {NAV.map(({ page, label, icon: Icon }) => (
-            <a key={page} href={`#/${page}`} className={`side-link ${active === page ? "active" : ""}`} aria-current={active === page ? "page" : undefined}>
+            <a onClick={() => setDrawerOpen(false)} key={page} href={`#/${page}`} className={`side-link ${active === page ? "active" : ""}`} aria-current={active === page ? "page" : undefined}>
               <Icon size={18} /> <span>{label}</span>
               {counts[page] ? <span className="count">{counts[page]}</span> : null}
             </a>
@@ -115,22 +118,25 @@ export default function Dashboard({ user, onSignOut, theme, onToggleTheme }: Pro
           <div className="topbar-title hide-mobile">{NAV.find((n) => n.page === active)?.label}</div>
           <div className="topbar-actions">
             <button className="icon-btn" onClick={onToggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}>
-              {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+              <ThemeGlyph dark={theme==="dark"}/>
             </button>
             <button className="avatar-btn" onClick={() => navigate("profile")} aria-label="Open profile"><Avatar user={user} /></button>
           </div>
         </header>
 
-        <main id="workspace" tabIndex={-1} className="content page-turn" key={active}>
+        <main id="workspace" tabIndex={-1} className="content">
           {data.error && (
             <Alert tone="error">
-              <strong>Couldn't load your workspace.</strong> {friendlyError(data.error)}
+              <strong>Couldn't load your workspace.</strong> {friendlyError(data.error)} <button className="btn btn-secondary" onClick={()=>location.reload()}>Retry</button>
             </Alert>
           )}
           {data.loading ? (
             <div className="page-loading"><Spinner size={22} label="Loading your workspace…" /></div>
           ) : (
-            <div className="page fade-up" key={active}>
+            <AnimatePresence initial={false} mode="popLayout">
+            <motion.div className="page" key={active+":"+route.id}
+              initial={reduce?false:{opacity:0,y:20}} animate={{opacity:1,y:0}} exit={{opacity:0,y:reduce?0:-20}}
+              transition={{duration:reduce?0:.4,ease:"easeInOut"}}>
               <Suspense fallback={<div role="status">Loading page…<div className="skeleton"/><div className="skeleton short"/></div>}>
               {active === "admin" && adminUid === user.uid && <AdminPage key={user.uid} />}
               {active === "overview" && <Overview ws={ws} />}
@@ -140,7 +146,7 @@ export default function Dashboard({ user, onSignOut, theme, onToggleTheme }: Pro
               {active === "applications" && <ApplicationsPage ws={ws} />}
               {active === "profile" && <ProfilePage ws={ws} theme={theme} onToggleTheme={onToggleTheme} onSignOut={onSignOut} />}
               </Suspense>
-            </div>
+            </motion.div></AnimatePresence>
           )}
         </main>
       </div>

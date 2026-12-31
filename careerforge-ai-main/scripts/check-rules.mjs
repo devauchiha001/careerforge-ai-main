@@ -28,6 +28,9 @@ try {
   await set(ref(owner, path), { profile: { displayName: "Synthetic" } });
   assert.equal((await get(ref(owner, path + "/profile/displayName"))).val(), "Synthetic");
   for (const db of [guest, other]) {
+    await assert.rejects(remove(ref(db, path)), /permission/i);
+    await assert.rejects(remove(ref(db, path + "/profile/displayName")), /permission/i);
+    assert.equal((await get(ref(owner,path+"/profile/displayName"))).val(),"Synthetic");
     await assert.rejects(get(ref(db, path)), /permission/i);
     await assert.rejects(set(ref(db, path + "/profile/displayName"), "Forbidden"), /permission/i);
   }
@@ -38,6 +41,7 @@ try {
     set(ref(owner, path + "/versions/test"), { versionId: "wrong", text: "x", fileName: "test", uploadedAt: 10 }),
     /permission/i,
   );
+  await assert.rejects(set(ref(owner, "rankLimits/1/test-owner"), 1), /permission/i);
   await remove(ref(owner, path));
   assert.equal((await get(ref(owner, path))).exists(), false);
   console.log("PASS: owner access, anonymous and cross-user denial, root denial, policy, version and deletion");

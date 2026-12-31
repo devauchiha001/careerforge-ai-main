@@ -1,12 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { onAuthStateChanged, type User } from "firebase/auth";
-import { auth } from "./lib/firebase";
-import { completeRedirectSignIn, isCancelledSignIn, signInWithGoogle, signOutUser } from "./lib/auth";
+import type { User } from "firebase/auth";
 import { Privacy } from "./components/Privacy";
-import { cleanup } from "./lib/rights";
 import { friendlyError } from "./lib/errors";
 import { Brand, Spinner, ToastProvider, useToast } from "./components/ui";
-import { useTheme } from "./hooks/hooks";
+import { useTheme } from "./hooks/theme";
 import Landing from "./pages/Landing";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -22,32 +19,52 @@ function LoadingScreen({ label }: { label: string }) {
   );
 }
 
+function needsSession() {
+  try {
+    return Object.keys(sessionStorage).some(key => key.startsWith("firebase:"));
+  } catch { return true; }
+}
+
 function AppContent() {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [allowed, setAllowed] = useState(false);
+  const [requested, requestSession] = useState(needsSession);
+  const [loading, setLoading] = useState(requested);
+  const [allowedUid, setAllowed] = useState<string | null>(null);
+  const allowed = !!user && allowedUid === user.uid;
   const [gate, setGate] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const { theme, toggle } = useTheme();
   const toast = useToast();
 
   useEffect(() => {
-    completeRedirectSignIn().catch((error) => {
-      if (!isCancelledSignIn(error))
-        toast.error(friendlyError(error, "Google sign-in could not be completed."));
-    });
-
-    return onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
+    if (!requested) return;
+    let active = true;
+    let stop: (() => void) | undefined;
+    import("./lib/session").then(session => {
+      if (!active) return;
+      session.completeRedirectSignIn().catch(error => {
+        if (active && !session.isCancelledSignIn(error))
+          toast.error(friendlyError(error, "Google sign-in could not be completed."));
+      });
+      stop = session.onAuthStateChanged(session.auth, current => {
+        setUser(current);
+        setLoading(false);
+        if (!current) setAllowed(null);
+      });
+    }).catch(() => {
+      if (!active) return;
+      setGate(false);
       setLoading(false);
-      if (!currentUser) setAllowed(false);
+      requestSession(false);
+      toast.error("Could not load sign-in. Check your connection and try again.");
     });
-  }, [toast]);
+    return () => { active = false; stop?.(); };
+  }, [requested, toast]);
 
   useEffect(() => {
     if (!user || !allowed) return;
     const check = () =>
-      cleanup(user).catch(() =>
+      import("./lib/rights").then(r => r.cleanup(user)).catch(() =>
         toast.error("Could not run retention check. Reopen your workspace to retry."),
       );
     void check();
@@ -57,15 +74,16 @@ function AppContent() {
 
   async function handleSignIn() {
     if (user) {
-      setAllowed(true);
+      setAllowed(user.uid);
       setGate(false);
       return;
     }
+    const {auth,signInWithGoogle,isCancelledSignIn} = await import("./lib/session");
     try {
       setAuthLoading(true);
       await signInWithGoogle();
       if (auth.currentUser) {
-        setAllowed(true);
+        setAllowed(auth.currentUser.uid);
         setGate(false);
       }
     } catch (error) {
@@ -84,7 +102,7 @@ function AppContent() {
 
   async function handleSignOut() {
     try {
-      await signOutUser();
+      await (await import("./lib/session")).signOutUser();
       window.location.hash = "";
       toast.info("You've been signed out.");
     } catch (error) {
@@ -92,28 +110,28 @@ function AppContent() {
     }
   }
 
-  if (loading) return <LoadingScreen label="Loading CareerForge AI…" />;
+
   if (user && allowed) {
     return (
       <Suspense fallback={<LoadingScreen label="Opening your workspace…" />}>
-        <Dashboard user={user} onSignOut={handleSignOut} theme={theme} onToggleTheme={toggle} />
+        <Dashboard key={user.uid} user={user} onSignOut={handleSignOut} theme={theme} onToggleTheme={toggle} />
       </Suspense>
     );
   }
   return (
     <>
-      <Landing onSignIn={() => setGate(true)} loading={authLoading} theme={theme} onToggleTheme={toggle} />
+      <Landing onSignIn={() => { if (!requested) {setLoading(true); requestSession(true);} setGate(true); }} loading={authLoading} theme={theme} onToggleTheme={toggle} />
       {user && (
         <button className="btn btn-secondary" onClick={handleSignOut}>
           Sign out
         </button>
       )}
-      <Privacy user={user} />
+      <Privacy key={user?.uid} user={user} />
       {gate && (
         <Privacy
           user={user}
           login
-          pending={authLoading}
+          pending={authLoading || loading}
           onAccept={handleSignIn}
           cancel={() => setGate(false)}
         />

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { User } from "firebase/auth";
-import { get } from "firebase/database";
-import { erase, exportData, policyRef, setLimit } from "../lib/rights";
+const rights = () => import("../lib/rights");
 import { remembersTheme, setRemember } from "../lib/storage";
 
 type Section =
@@ -34,7 +33,7 @@ export function Privacy({
   useEffect(() => {
     if (!user || page !== "My data") return;
     let active = true;
-    get(policyRef(user))
+    rights().then(r => r.readLimit(user))
       .then((s) => {
         if (active) setDays(s.val()?.days || 0);
       })
@@ -131,7 +130,7 @@ export function Privacy({
             <p>
               Job browsing contacts employer boards on Greenhouse, Lever, Ashby, Jobicy and Firebase. Providers receive
               network information. Following a job link opens a separate site with its own policies. If you
-              enable Gemini for a draft, the app sends the draft type and confirmed skill names in the displayed prompt through Firebase AI Logic to Google. Raw documents and contact details are excluded. Templates do not
+              enable Gemini for a draft, the app sends the draft type and confirmed skill names in the displayed prompt through an authenticated server function to Google. A request counter uses a different hashed account identifier each minute. Daily cleanup removes expired counters. Raw documents and contact details are excluded. Templates do not
               use Gemini.
             </p>
             <h3>Retention and requests</h3>
@@ -235,7 +234,7 @@ export function Privacy({
               <button
                 className="btn btn-secondary"
                 disabled={busy}
-                onClick={() => run(() => exportData(user), "JSON download requested.")}
+                onClick={() => run(async () => (await rights()).exportData(user), "JSON download requested.")}
               >
                 Download my data
               </button>
@@ -258,7 +257,7 @@ export function Privacy({
                     aria-pressed={limit === days}
                     onClick={() =>
                       run(async () => {
-                        await setLimit(user, days);
+                        await (await rights()).setLimit(user, days);
                         setDays(days);
                       }, "Retention updated.")
                     }
@@ -284,7 +283,7 @@ export function Privacy({
                   <button
                     className="btn btn-secondary"
                     disabled={busy}
-                    onClick={() => run(() => erase(user), "Deletion complete.")}
+                    onClick={() => run(async () => (await rights()).erase(user), "Deletion complete.")}
                   >
                     Permanently delete my data and account
                   </button>

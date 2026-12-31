@@ -151,6 +151,7 @@ export default function ApplicationsPage({ ws }: { ws: Workspace }) {
 }
 
 function ApplicationForm({ versionId, uid, app, onClose, onSaved }: { versionId?:string; uid: string; app: Application | null; onClose: () => void; onSaved: (msg: string) => void }) {
+  const [requestId]=useState(()=>crypto.randomUUID());
   const [form, setForm] = useState({
     company: app?.company ?? "",
     role: app?.role ?? "",
@@ -183,7 +184,7 @@ function ApplicationForm({ versionId, uid, app, onClose, onSaved }: { versionId?
         await updateApplication(uid, app.id, input);
         onSaved("Application updated.");
       } else {
-        await createApplication(uid, {...input,versionId});
+        await createApplication(uid, {...input,versionId},requestId);
         onSaved("Application added.");
       }
     } catch (err) {

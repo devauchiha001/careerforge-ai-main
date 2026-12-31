@@ -1,7 +1,9 @@
+import {motion,useReducedMotion} from "framer-motion";
+import {CopyButton} from "../components/Motion";
 import { DraftEditor } from "../components/DraftEditor";
 import { evidence, type State } from "../lib/skills";
 import { useState, type FormEvent } from "react";
-import { ArrowLeft, BriefcaseBusiness, Check, Copy, FileText, Lightbulb, Plus, RefreshCw, Sparkles, Target, Trash, WandSparkles } from "lucide-react";
+import { ArrowLeft, BriefcaseBusiness, FileText, Lightbulb, Plus, RefreshCw, Sparkles, Target, Trash, WandSparkles } from "lucide-react";
 import { Alert, Chips, ConfirmDialog, EmptyState, PageHeader, Progress, ScoreRing, Spinner, timeAgo, useToast } from "../components/ui";
 import { navigate } from "../hooks/hooks";
 import { analyzeJobMatch, countWords, scoreLabel, scoreTone } from "../lib/analysis";
@@ -29,6 +31,7 @@ export default function JobMatchPage({ ws, analysisId }: { ws: Workspace; analys
 }
 
 function MatchHome({ ws }: { ws: Workspace }) {
+  const reduce=useReducedMotion();
   const { user, resume, analyses } = ws;
   const [form, setForm] = useState({ jobTitle: "", company: "", jobDescription: "" });
   const [busy, setBusy] = useState(false);
@@ -96,11 +99,11 @@ function MatchHome({ ws }: { ws: Workspace }) {
         {analyses.length ? (
           <ul className="list">
             {analyses.map((a) => (
-              <li key={a.id} className="list-row">
+              <motion.li layoutId={reduce?undefined:"match-"+a.id} key={a.id} className="list-row" transition={{duration:.4}}>
                 <span className={`score-pill tone-${scoreTone(a.score)}`}>{a.score}%</span>
                 <a href={`#/match/${a.id}`} className="list-main"><strong>{a.jobTitle}</strong><span>{a.company || "—"} · {timeAgo(a.createdAt)}</span></a>
                 <button className="icon-btn" onClick={() => setToDelete(a)} aria-label={`Delete analysis for ${a.jobTitle}`}><Trash size={16} /></button>
-              </li>
+              </motion.li>
             ))}
           </ul>
         ) : (
@@ -127,6 +130,7 @@ function MatchHome({ ws }: { ws: Workspace }) {
 }
 
 function AnalysisDetail({ ws, analysis }: { ws: Workspace; analysis: JobAnalysis }) {
+  const reduce=useReducedMotion();
   const { user, applications } = ws;
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [tracking, setTracking] = useState(false);
@@ -169,7 +173,7 @@ function AnalysisDetail({ ws, analysis }: { ws: Workspace; analysis: JobAnalysis
   return (
     <>
       <button className="btn btn-ghost btn-sm back" onClick={() => navigate("match")}><ArrowLeft size={16} /> All analyses</button>
-      <PageHeader
+<motion.div layoutId={reduce?undefined:"match-"+analysis.id} transition={{duration:.4}}>      <PageHeader
         eyebrow={analysis.company || "Job match"}
         title={analysis.jobTitle}
         text={`Analyzed ${timeAgo(analysis.createdAt)}${analysis.yearsRequired ? ` · asks for ~${analysis.yearsRequired}+ years` : ""}`}
@@ -185,7 +189,7 @@ function AnalysisDetail({ ws, analysis }: { ws: Workspace; analysis: JobAnalysis
             <button className="icon-btn bordered" onClick={() => setConfirmDelete(true)} aria-label="Delete analysis"><Trash size={16} /></button>
           </>
         }
-      />
+      /></motion.div>
 
       {stale && <Alert tone="warn">This result belongs to an older or unversioned resume. Existing drafts are historical.
         {ws.resume ? <button className="btn btn-secondary" onClick={recalculate} disabled={running}>Recalculate with current resume</button> : <a href="#/resume">Upload a resume</a>}
@@ -266,7 +270,7 @@ function ApplicationBuilder({ ws, analysis }: { ws: Workspace; analysis: JobAnal
   const [kind, setKind] = useState<GeneratedKind>("coverLetter");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+
   const toast = useToast();
   const [consent,optIn] = useState("");
   const prompt=resume ? preview(kind,{analysis,resume,profile,name:""}) : "";
@@ -287,17 +291,6 @@ function ApplicationBuilder({ ws, analysis }: { ws: Workspace; analysis: JobAnal
       toast.error(friendlyError(e));
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function copy() {
-    if (!doc) return;
-    try {
-      await navigator.clipboard.writeText(doc.text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      toast.error("Couldn't access the clipboard. Select the text and copy it manually.");
     }
   }
 
@@ -327,7 +320,7 @@ function ApplicationBuilder({ ws, analysis }: { ws: Workspace; analysis: JobAnal
             <span className={`badge ${doc.source === "ai" ? "badge-accent" : ""}`}>{doc.source === "ai" ? "Gemini ranked" : "Local template"}</span>
             <span className="muted small">{timeAgo(doc.createdAt)}</span>
             <div className="doc-actions">
-              <button className="btn btn-ghost btn-sm" onClick={copy}>{copied ? <><Check className="copy-tick" size={15} /> Copied</> : <><Copy size={15} /> Copy saved</>}</button>
+              <CopyButton key={kind+doc.createdAt} text={doc.text}/>
               <button className="btn btn-ghost btn-sm" onClick={generate}><RefreshCw size={15} /> Regenerate</button>
             </div>
           </div>

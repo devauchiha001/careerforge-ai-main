@@ -16,7 +16,7 @@ A job search workspace for reviewing resume evidence, comparing versions, discov
 ## Stack
 - React + TypeScript + Vite
 - Firebase Authentication (Google) and Realtime Database
-- Gemini via Firebase AI Logic (`firebase/ai`)
+- Gemini via authenticated rankSkills callable (see MOTION-REVIEW.md)
 - pdf.js for in-browser PDF parsing
 
 ## Reviewing a match
@@ -60,7 +60,7 @@ Related Jobs does not require a job-provider API key. Jobicy is called directly;
    firebase deploy --only functions,database
    ```
    The callable is in `functions/src/index.ts`, requires Firebase Authentication, validates pagination cursors, and has bounded request timeouts and instance count. It uses the public Himalayas endpoint and has no API key. Cloud Functions deployment may require a billing-enabled Firebase plan and incur usage charges; check your project plan before deployment.
-3. *(Optional)* Enable Firebase AI Logic only following a privacy review. The exact application prompt is available before opt-in. Every new draft starts with local generation selected.
+3. *(Optional)* Configure the server-only ranking function only following a privacy review. The exact application prompt is available before opt-in. Every new draft starts with local generation selected.
 4. *(Optional)* Deploy hosting: `npm run build && firebase deploy --only hosting`.
 
 ## Data model (Realtime Database)
