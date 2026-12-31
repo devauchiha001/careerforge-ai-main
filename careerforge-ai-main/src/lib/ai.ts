@@ -1,149 +1,131 @@
+import { extractSkills, evidence } from "./skills";
 import type { CareerProfile, GeneratedDoc, GeneratedKind, JobAnalysis, ResumeData } from "./database";
 import { GEMINI_MODEL } from "./env";
 import { firebaseApp } from "./firebase";
 import { listJoin } from "./analysis";
 
 export const GENERATED_KINDS: { kind: GeneratedKind; label: string; description: string }[] = [
-  { kind: "coverLetter", label: "Cover letter", description: "A tailored, one-page cover letter." },
-  { kind: "recruiterMessage", label: "Recruiter message", description: "A short LinkedIn or email outreach note." },
-  { kind: "summary", label: "Resume summary", description: "A headline, summary and bullet rewrites for this role." },
+  {
+    kind: "coverLetter",
+    label: "Cover letter",
+    description: "A short introduction grounded in confirmed skills.",
+  },
+  {
+    kind: "recruiterMessage",
+    label: "Recruiter message",
+    description: "A short LinkedIn or email outreach note.",
+  },
+  { kind: "summary", label: "Resume summary", description: "A target role and a summary of confirmed skills." },
   { kind: "interview", label: "Interview prep", description: "Likely questions with talking points." },
-  { kind: "applicationIntro", label: "Application intro", description: "A concise, role-specific introduction for an application form." },
-  { kind: "whyHire", label: "Why hire me", description: "A specific answer grounded in your resume and this role." },
+  {
+    kind: "applicationIntro",
+    label: "Application intro",
+    description: "A concise, role-specific introduction for an application form.",
+  },
+  {
+    kind: "whyHire",
+    label: "Why hire me",
+    description: "A specific answer grounded in your resume and this role.",
+  },
 ];
 
 type Context = { analysis: JobAnalysis; resume: ResumeData; profile: CareerProfile | null; name: string };
 
-const INSTRUCTIONS: Record<GeneratedKind, string> = {
-  coverLetter:
-    "Write a concise, specific cover letter (250-350 words) for this job. Use only facts from the resume; never invent employers, degrees or numbers. Plain text, no markdown, no placeholders in square brackets.",
-  recruiterMessage:
-    "Write a short, friendly outreach message (under 110 words) to a recruiter or hiring manager for this job. Plain text, no markdown, no placeholders in square brackets.",
-  summary:
-    "Write (1) a one-line resume headline and (2) a 3-4 sentence professional summary tailored to this job, using only facts from the resume. Then list 3 suggested resume bullet rewrites that better match the job. Plain text with dashes for lists, no markdown bold.",
-  interview:
-    "List 8 likely interview questions for this job (mix of technical and behavioral). Under each, give 1-2 short talking points grounded in the candidate's resume, or note the gap if the resume lacks relevant experience. Plain text numbered list, no markdown bold.",
-  applicationIntro:
-    "Write a concise 2-3 sentence introduction for an application form, tailored to this role and employer. Use only facts from the resume and profile. Plain text, no markdown, no placeholders.",
-  whyHire:
-    "Answer 'Why should we hire you?' in 120-180 words for this specific role. Connect verified resume evidence and matched skills to the job requirements. Never invent metrics, experience, credentials or achievements; honestly acknowledge a relevant gap when needed. Plain text, no markdown.",
-};
-
-function buildPrompt(kind: GeneratedKind, { analysis, resume, profile, name }: Context) {
-  return [
-    INSTRUCTIONS[kind],
-    "",
-    `CANDIDATE NAME: ${name}`,
-    profile?.headline ? `CANDIDATE HEADLINE: ${profile.headline}` : "",
-    `JOB TITLE: ${analysis.jobTitle}`,
-    analysis.company ? `COMPANY: ${analysis.company}` : "",
-    `MATCHED SKILLS: ${analysis.matchedSkills.join(", ") || "none detected"}`,
-    `MISSING SKILLS: ${analysis.missingSkills.join(", ") || "none"}`,
-    "",
-    "JOB DESCRIPTION:",
-    analysis.jobDescription.slice(0, 8000),
-    "",
-    "RESUME:",
-    resume.text.slice(0, 10000),
-  ]
-    .filter((line, i, all) => line !== "" || all[i - 1] !== "")
-    .join("\n");
+function approved({ resume, analysis }: Context) {
+  if (!resume.versionId || resume.versionId !== analysis.versionId)
+    throw Error("Recalculate this match before drafting.");
+  const dictionary = extractSkills(analysis.jobDescription);
+  return (analysis.review || [])
+    .filter(
+      (r) =>
+        r.state === "confirmed" &&
+        dictionary.includes(r.skill) &&
+        (r.corrected || evidence(resume.text, r.skill)?.state === "confirmed"),
+    )
+    .map((r) => r.skill);
 }
 
-/** Deterministic fallback used when Firebase AI Logic is unavailable. */
-function template(kind: GeneratedKind, { analysis, resume, profile, name }: Context): string {
-  const company = analysis.company || "your company";
-  const role = analysis.jobTitle;
-  const strengths = analysis.matchedSkills.slice(0, 4);
-  const strengthText = listJoin(strengths.length ? strengths : resume.skills.slice(0, 4)) || "my technical background";
-  const gaps = analysis.missingSkills.slice(0, 3);
+// Allowlist canonical dictionary terms. Free text and contact fields never enter this prompt.
+export function preview(kind: GeneratedKind, context: Context) {
+  return JSON.stringify(
+    {
+      task: "Order these skills for the draft. Return only a JSON array of the same strings.",
+      kind,
+      skills: approved(context),
+    },
+    null,
+    2,
+  );
+}
 
+export function draft(kind: GeneratedKind, context: Context, order: string[] = []) {
+  const { analysis: a, name } = context;
+  const skills = approved(context);
+  const ranked = [...new Set([...order.filter((s) => skills.includes(s)), ...skills])];
+  const role = a.jobTitle + (a.company ? " at " + a.company : "");
+  const focus = ranked.length ? "My relevant skills include " + listJoin(ranked.slice(0, 4)) + "." : "";
+  const connection = ranked.length
+    ? "I’d welcome the opportunity to discuss how I would approach the " +
+      ranked[0] +
+      " work described in your posting."
+    : "";
+  const ask = "Which priorities would you like the person in this role to tackle first?";
+  const intro = ["I’m interested in the " + role + " position.", focus].filter(Boolean).join(" ");
   switch (kind) {
     case "coverLetter":
       return [
         "Dear Hiring Manager,",
-        `I'm excited to apply for the ${role} position at ${company}. My resume highlights ${strengthText}, and I'd welcome the chance to discuss how my experience could contribute.`,
-        `I would be glad to share specific examples from my work and explain how I approach learning new tools and solving problems.`,
-        gaps.length ? `I've noted that this role also involves ${listJoin(gaps)}. I'd welcome the chance to learn more about your expectations.` : "",
-        `I'd love to discuss how I can help ${company} reach its goals. Thank you for your time and consideration.`,
-        `Sincerely,\n${name}`,
-      ].filter(Boolean).join("\n\n");
-    case "recruiterMessage":
-      return [
-        "Hi there,",
-        `I came across the ${role} opening at ${company} and wanted to reach out. My resume highlights ${strengthText}. I'd love to learn more about the team and share how I could contribute.`,
-        "Would you be open to a quick chat this week?",
-        `Thanks,\n${name}`,
-      ].join("\n\n");
-    case "summary": {
-      const headline = `${profile?.targetRole || role} | ${(strengths.length ? strengths : resume.skills).slice(0, 3).join(" · ")}`;
-      return [
-        `Headline\n${headline}`,
-        `Summary\n${role}-focused candidate with resume-listed skills in ${strengthText}.${gaps.length ? ` Check whether you can document experience with ${listJoin(gaps.slice(0, 2))}.` : ""} Add a specific, truthful example of your work before using this summary.`,
-        [
-          "Bullet ideas (fill in your real details)",
-          `- Built <project> using ${strengths[0] || "your core stack"}, resulting in <measurable outcome>.`,
-          `- Improved <process or metric> by <X%> by applying ${strengths[1] || "a key skill"}.`,
-          "- Collaborated with <team> to deliver <feature> on schedule.",
-        ].join("\n"),
-      ].join("\n\n");
-    }
-    case "interview": {
-      const tech = [...analysis.matchedSkills, ...analysis.missingSkills].slice(0, 4);
-      const questions = [
-        `Tell me about yourself and why you're interested in the ${role} role at ${company}.`,
-        ...tech.map((s) => `How have you used ${s}? Walk me through a specific project.`),
-        "Describe a challenging problem you solved. What was your approach and the result?",
-        "Tell me about a time you disagreed with a teammate or stakeholder. How did you resolve it?",
-        "Where do you want to grow in the next two years?",
-      ].slice(0, 8);
-      return questions
-        .map((q, i) => {
-          const gap = analysis.missingSkills.find((s) => q.includes(`used ${s}?`));
-          const tip = gap
-            ? `   - Gap: ${gap} isn't on your resume. Be honest and explain how you'd ramp up quickly.`
-            : "   - Use the STAR format (Situation, Task, Action, Result) and quantify the result.";
-          return `${i + 1}. ${q}\n${tip}`;
-        })
+        intro,
+        connection,
+        ask,
+        "Thank you for considering my application.",
+        "Sincerely,\n" + name,
+      ]
+        .filter(Boolean)
         .join("\n\n");
-    }
-    case "applicationIntro":
-      return `I'm ${name}, a ${profile?.targetRole || role} candidate whose resume highlights ${strengthText}. I'd welcome the chance to discuss how I could contribute while continuing to grow in the role.`;
-    case "whyHire":
+    case "summary":
+      return ["Target role · " + role, focus || "Add a verified example before sharing."].join("\n");
+    case "interview":
       return [
-        `You should consider me for the ${role} role because my resume lists skills in ${strengthText}.`,
-        matchedEvidence(resume.text, analysis.matchedSkills),
-        gaps.length ? `I recognize that ${listJoin(gaps)} are areas I would need to develop further, and I would approach those requirements with a learning mindset.` : "I can bring the listed overlapping skills and a thoughtful, evidence-based approach to the work.",
-      ].filter(Boolean).join("\n\n");
+        "Interview preparation · " + role,
+        ...(a.review || [])
+          .slice(0, 8)
+          .map((r) =>
+            r.state === "confirmed"
+              ? "How have you used " + r.skill + "? Describe a real task, your decisions and the outcome."
+              : "The posting mentions " + r.skill + ". What would you need to learn or clarify?",
+          ),
+        "Review this job excerpt and prepare one relevant example:\n" + a.jobDescription.slice(0, 450),
+        ask,
+      ].join("\n\n");
+    case "applicationIntro":
+      return intro;
+    case "recruiterMessage":
+      return "Hello,\n\n" + intro + " " + ask + "\n\n" + name;
+    case "whyHire":
+      return [focus, "I’d like to discuss how I would approach the priorities of the " + role + " position."]
+        .filter(Boolean)
+        .join(" ");
   }
 }
 
-function matchedEvidence(resumeText: string, skills: string[]): string {
-  const evidence = skills.filter((skill) => resumeText.toLowerCase().includes(skill.toLowerCase())).slice(0, 3);
-  return evidence.length
-    ? `My resume specifically lists ${listJoin(evidence)}, giving me relevant skills to build on.`
-    : "";
-}
-
-export type GenerationResult = GeneratedDoc & { notice?: string };
-
-/** Generates a document with Gemini through Firebase AI Logic, falling back to a template. */
-export async function generateDocument(kind: GeneratedKind, context: Context, useAI = false): Promise<GenerationResult> {
-  if (!useAI) return {text:template(kind, context),source:"template",createdAt:Date.now()};
+export async function generateDocument(
+  kind: GeneratedKind,
+  context: Context,
+  useAI = false,
+): Promise<GeneratedDoc & { notice?: string }> {
+  const base = { versionId: context.resume.versionId, createdAt: Date.now(), text: draft(kind, context) };
+  if (!useAI) return { ...base, source: "template" };
   try {
     const { getAI, getGenerativeModel, GoogleAIBackend } = await import("firebase/ai");
-    const ai = getAI(firebaseApp, { backend: new GoogleAIBackend() });
-    const model = getGenerativeModel(ai, { model: GEMINI_MODEL });
-    const result = await model.generateContent(buildPrompt(kind, context));
-    const text = result.response.text().replace(/\*\*(.+?)\*\*/g, "$1").trim();
-    if (!text) throw new Error("Empty response");
-    return { text, source: "ai", createdAt: Date.now() };
-  } catch (error) {
-    
-    const code = String((error as { code?: string })?.code ?? "");
-    const notice = code.includes("api-not-enabled")
-      ? "Firebase AI Logic isn't enabled for this project, so a smart template was used. Enable it in Firebase Console → AI Logic to get Gemini-written drafts."
-      : "Gemini couldn't be reached, so a smart template was used instead.";
-    return { text: template(kind, context), source: "template", createdAt: Date.now(), notice };
+    const model = getGenerativeModel(getAI(firebaseApp, { backend: new GoogleAIBackend() }), {
+      model: GEMINI_MODEL,
+    });
+    const result = await model.generateContent(preview(kind, context));
+    const order = JSON.parse(result.response.text());
+    if (!Array.isArray(order) || order.some((s) => !approved(context).includes(s))) throw Error();
+    return { ...base, text: draft(kind, context, order), source: "ai" };
+  } catch {
+    return { ...base, source: "template", notice: "Gemini ranking unavailable. A local draft was saved." };
   }
 }

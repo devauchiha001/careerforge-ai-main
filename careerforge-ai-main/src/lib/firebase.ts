@@ -1,8 +1,11 @@
+import { setLogLevel } from "firebase/app";
 import { initializeApp } from "firebase/app";
 import { initializeAuth, browserSessionPersistence, browserPopupRedirectResolver } from "firebase/auth";
 import { getDatabase } from "firebase/database";
 import { getFunctions } from "firebase/functions";
 
+// Firebase warnings may contain account paths. Surface sanitized UI errors instead.
+setLogLevel("silent");
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,

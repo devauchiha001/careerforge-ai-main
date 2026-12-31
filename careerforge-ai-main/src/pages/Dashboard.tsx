@@ -1,21 +1,24 @@
 import { Privacy } from "../components/Privacy";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { onIdTokenChanged } from "firebase/auth";
+import { auth } from "../lib/firebase";
 import type { User } from "firebase/auth";
-import { BriefcaseBusiness, FileText, LayoutDashboard, LogOut, Menu, Moon, Search, Sun, Target, UserRound, X } from "lucide-react";
+import { BriefcaseBusiness, FileText, LayoutDashboard, LogOut, Shield, Menu, Moon, Search, Sun, Target, UserRound, X } from "lucide-react";
 import { Alert, Brand, Spinner } from "../components/ui";
 import { navigate, useHashRoute, useUserData, type Theme } from "../hooks/hooks";
 import { friendlyError } from "../lib/errors";
 import type { UserData } from "../lib/database";
 import Overview from "./Overview";
-import ResumePage from "./ResumePage";
-import JobMatchPage from "./JobMatchPage";
-import ApplicationsPage from "./ApplicationsPage";
-import ProfilePage from "./ProfilePage";
-import JobsPage from "./JobsPage";
+const ResumePage = lazy(() => import("./ResumePage"));
+const JobMatchPage = lazy(() => import("./JobMatchPage"));
+const ApplicationsPage = lazy(() => import("./ApplicationsPage"));
+const ProfilePage = lazy(() => import("./ProfilePage"));
+const JobsPage = lazy(() => import("./JobsPage"));
 
 export type Workspace = UserData & { user: User };
 
-const NAV = [
+const AdminPage = lazy(() => import("./AdminPage"));
+const baseNav = [
   { page: "overview", label: "Overview", icon: LayoutDashboard },
   { page: "resume", label: "Resume Analyzer", icon: FileText },
   { page: "match", label: "Job Match", icon: Target },
@@ -30,6 +33,21 @@ export default function Dashboard({ user, onSignOut, theme, onToggleTheme }: Pro
   const route = useHashRoute();
   const data = useUserData(user.uid);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [adminUid, setAdminUid] = useState<string>();
+  useEffect(() => {
+    let sequence = 0;
+    const stop = onIdTokenChanged(auth, current => {
+      const ticket = ++sequence;
+      setAdminUid(undefined);
+      if (current?.uid === user.uid) {
+        current.getIdTokenResult().then(token => {
+          if (ticket === sequence && token.claims.admin === true) setAdminUid(current.uid);
+        }).catch(() => {});
+      }
+    });
+    return () => { sequence++; stop(); };
+  }, [user.uid]);
+  const NAV = adminUid === user.uid ? [...baseNav, {page:"admin", label:"Admin", icon:Shield}] : baseNav;
   const active = NAV.some((n) => n.page === route.page) ? route.page : "overview";
   const ws: Workspace = { ...data, user };
 
@@ -64,7 +82,7 @@ export default function Dashboard({ user, onSignOut, theme, onToggleTheme }: Pro
 
   return (
     <div className="shell">
-      <aside className={`sidebar ${drawerOpen ? "open" : ""}`} aria-label="Main navigation">
+      <aside id="navigation" className={`sidebar ${drawerOpen ? "open" : ""}`} aria-label="Main navigation">
         <div className="sidebar-head">
           <a href="#/overview" className="brand-link"><Brand /></a>
           <button className="icon-btn show-mobile" onClick={() => setDrawerOpen(false)} aria-label="Close menu"><X size={20} /></button>
@@ -92,7 +110,7 @@ export default function Dashboard({ user, onSignOut, theme, onToggleTheme }: Pro
 
       <div className="main" inert={drawerOpen}>
         <header className="topbar">
-          <button className="icon-btn show-mobile" onClick={() => setDrawerOpen(true)} aria-label="Open menu"><Menu size={20} /></button>
+          <button aria-expanded={drawerOpen} aria-controls="navigation" className="icon-btn show-mobile" onClick={() => setDrawerOpen(true)} aria-label="Open menu"><Menu size={20} /></button>
           <span className="show-mobile"><Brand /></span>
           <div className="topbar-title hide-mobile">{NAV.find((n) => n.page === active)?.label}</div>
           <div className="topbar-actions">
@@ -113,12 +131,15 @@ export default function Dashboard({ user, onSignOut, theme, onToggleTheme }: Pro
             <div className="page-loading"><Spinner size={22} label="Loading your workspace…" /></div>
           ) : (
             <div className="page fade-up" key={active}>
+              <Suspense fallback={<div role="status">Loading page…<div className="skeleton"/><div className="skeleton short"/></div>}>
+              {active === "admin" && adminUid === user.uid && <AdminPage key={user.uid} />}
               {active === "overview" && <Overview ws={ws} />}
               {active === "resume" && <ResumePage ws={ws} />}
               {active === "match" && <JobMatchPage ws={ws} analysisId={route.id} />}
               {active === "jobs" && <JobsPage ws={ws} jobId={route.id} />}
               {active === "applications" && <ApplicationsPage ws={ws} />}
               {active === "profile" && <ProfilePage ws={ws} theme={theme} onToggleTheme={onToggleTheme} onSignOut={onSignOut} />}
+              </Suspense>
             </div>
           )}
         </main>

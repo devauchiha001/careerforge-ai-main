@@ -19,7 +19,14 @@ export function useTheme() {
     }
   }, [theme]);
 
-  const toggle = useCallback(() => setTheme((t) => (t === "dark" ? "light" : "dark")), []);
+  const toggle = useCallback(() => {
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const root = document.documentElement;
+      root.classList.add("theme-shift");
+      window.setTimeout(() => root.classList.remove("theme-shift"), 300);
+    }
+    setTheme(t => t === "dark" ? "light" : "dark");
+  }, []);
   return { theme, toggle };
 }
 
@@ -63,7 +70,6 @@ export function useUserData(uid: string) {
         setLoading(false);
       },
       (err) => {
-        console.error("Failed to load workspace data:", err);
         setError(err);
         setLoading(false);
       },

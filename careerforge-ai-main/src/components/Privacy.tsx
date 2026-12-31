@@ -125,22 +125,20 @@ export function Privacy({
               and profile image. We use your account ID to keep your workspace together. Firebase Realtime
               Database stores profile fields you save, extracted resume text, contact details, file name, job
               descriptions, match results, drafts, saved jobs, notes and applications. Resume parsing runs in
-              the browser. The original PDF is not uploaded by the parser.
+              the browser. Authorized administrators can see your account ID, name, email, verification and account status, creation date and last sign-in to manage accounts and measure usage. The original PDF is not uploaded by the parser.
             </p>
             <h3>External services</h3>
             <p>
-              Job browsing contacts employer boards on Greenhouse, Jobicy and Firebase. Providers receive
+              Job browsing contacts employer boards on Greenhouse, Lever, Ashby, Jobicy and Firebase. Providers receive
               network information. Following a job link opens a separate site with its own policies. If you
-              enable Gemini for a draft, the app sends resume and job excerpts, skill matches, name and
-              headline through Firebase AI Logic to Google. Remove sensitive details first. Templates do not
+              enable Gemini for a draft, the app sends the draft type and confirmed skill names in the displayed prompt through Firebase AI Logic to Google. Raw documents and contact details are excluded. Templates do not
               use Gemini.
             </p>
             <h3>Retention and requests</h3>
             <p>
               Use My data to download your records, choose a 30 or 90 day cleanup period, or delete your
               account. Without cleanup, workspace records remain until you remove them. Cleanup runs when the
-              workspace opens and daily while active. Inactive accounts may retain expired records until the
-              next visit. Your profile, including imported skills, and sign-in account remain until you delete
+              workspace opens and daily while active. A daily server sweep covers inactive accounts when enabled by the operator. Previous resume versions follow the same retention policy. Your profile, including imported skills, and sign-in account remain until you delete
               them. Older accounts may have saved name, email and photo fields.
             </p>
             <p>

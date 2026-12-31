@@ -18,6 +18,7 @@ export type JobPosting = {
   salaryValue?: number;
   salaryCurrency?: string;
   salaryPeriod?: string;
+  expiresAt?:number;
   postedAt?: number;
   applyUrl: string;
   source: string;
