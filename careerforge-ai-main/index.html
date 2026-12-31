@@ -11,6 +11,11 @@
       html {background:#171b19;color:#fff9eb}
       html[data-theme=light] {background:#f7f5ed;color:#1b211f}
       .boot {position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;font:16px system-ui}
+      /* Keep quick starts free of a second logo flash. No delay to app startup. */
+      @media (prefers-reduced-motion:no-preference) {
+        .boot {animation:boot-feedback 0s .45s backwards}
+        @keyframes boot-feedback {from{visibility:hidden}}
+      }
       .boot a {color:inherit;visibility:hidden;animation:show-retry 0s 12s forwards !important}
       @keyframes show-retry {to{visibility:visible}}
     </style>
