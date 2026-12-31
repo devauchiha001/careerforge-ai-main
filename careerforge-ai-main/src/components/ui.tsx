@@ -1,12 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { CircleAlert, CircleCheck, Info, LoaderCircle, X } from "lucide-react";
+import { Component, createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
 import { scoreTone } from "../lib/analysis";
 
 export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <span className="brand">
       <span className="brand-mark" aria-hidden>
-        <svg viewBox="0 0 24 24" width="16" height="16"><path d="M2 3h21l-4 5H2zm0 7h15l-4 5H2zm0 7h9l-4 5H2z" fill="currentColor" /></svg>
+        <svg viewBox="0 0 24 24" width="16" height="16"><g fill="currentColor"><path d="M2 3h21l-4 5H2z"/><path d="M2 10h15l-4 5H2z"/><path d="M2 17h9l-4 5H2z"/></g></svg>
       </span>
       {!compact && <span className="brand-name">CareerForge <span className="brand-ai">AI</span></span>}
     </span>
@@ -16,10 +16,36 @@ export function Brand({ compact = false }: { compact?: boolean }) {
 export function Spinner({ size = 18, label }: { size?: number; label?: string }) {
   return (
     <span className="spinner" role="status">
-      <LoaderCircle size={size} className="spin" aria-hidden />
-      {label && <span>{label}</span>}
+      <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" className="fold-progress" fill="currentColor"><path d="M2 3h21l-4 5H2z"/><path d="M2 10h15l-4 5H2z"/><path d="M2 17h9l-4 5H2z"/></svg>
+      {label ? <span>{label}</span> : <span className="loader-label">Loading</span>}
     </span>
   );
+}
+
+export function Loading({label}:{label:string}){
+  const [slow,setSlow]=useState(false);
+  useEffect(()=>{
+    const timer=setTimeout(()=>setSlow(true),12000);
+    return ()=>clearTimeout(timer);
+  },[]);
+  return <div className="loader-wrap">
+    <Spinner size={28} label={label}/>
+    <div className="loading-lines" aria-hidden><div className="skeleton"/><div className="skeleton"/><div className="skeleton"/></div>
+    {slow && <div role="status">This is taking longer than usual. Check your connection.{" "}
+      <button className="btn btn-secondary" onClick={()=>location.reload()}>Reload page</button>
+    </div>}
+  </div>;
+}
+
+export class PageBoundary extends Component<{children:ReactNode}> {
+  state={failed:false};
+  static getDerivedStateFromError(){return {failed:true};}
+  render(){
+    return this.state.failed ? <main className="loading-screen" role="alert">
+      <p>Could not open this page. Check your connection and try again.</p>
+      <button className="btn btn-secondary" onClick={()=>location.reload()}>Retry</button>
+    </main> : this.props.children;
+  }
 }
 
 export function EmptyState({ icon, title, text, action }: { icon: ReactNode; title: string; text: string; action?: ReactNode }) {

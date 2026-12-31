@@ -6,7 +6,7 @@ import {
   ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, BriefcaseBusiness, ExternalLink, Filter,
   MapPin, RefreshCw, Search, Sparkles, Target, WandSparkles,
 } from "lucide-react";
-import { Alert, EmptyState, PageHeader, Spinner, formatDate, timeAgo, useToast } from "../components/ui";
+import { Alert, EmptyState, Loading, PageHeader, Spinner, formatDate, timeAgo, useToast } from "../components/ui";
 import { navigate } from "../hooks/hooks";
 import {
   createAnalysis, createApplication, deleteSavedJob, saveJob, updateApplication,
@@ -250,7 +250,7 @@ export default function JobsPage({ ws, jobId }: Props) {
           onOpenJob={(id) => navigate("jobs", id)}
         />
       : loading
-        ? <div className="page-loading"><Spinner size={22} label="Loading job details…" /></div>
+        ? <div className="page-loading"><Loading label="Loading job details…" /></div>
         : <EmptyState
             icon={<BriefcaseBusiness size={22} />}
             title="Job details unavailable"
@@ -271,9 +271,9 @@ export default function JobsPage({ ws, jobId }: Props) {
       <PageHeader
         eyebrow="Job discovery"
         title="Related jobs"
-        text="Explore employer and remote listings ranked against the skills and target role in your career profile."
+        text="Ranked by the skills and target role in your profile."
         actions={
-          <button className="btn btn-secondary" title="Fetch updated listings from connected job sources" onClick={() => { setError(null); setLoading(true); searchJobs(providers, true).then((result) => { setFeed(result); if (result.stale) setError("The feed could not be refreshed. Showing previously cached listings."); else if (result.providerFailures.length) setError("Some job sources are unavailable. Showing listings from the sources that responded."); }).catch((cause: unknown) => setError(friendlyError(cause))).finally(() => setLoading(false)); }}>
+          <button className="btn btn-secondary" disabled={loading} title="Fetch updated listings from connected job sources" onClick={() => { setError(null); setLoading(true); searchJobs(providers, true).then((result) => { setFeed(result); if (result.stale) setError("The feed could not be refreshed. Showing previously cached listings."); else if (result.providerFailures.length) setError("Some job sources are unavailable. Showing listings from the sources that responded."); }).catch((cause: unknown) => setError(friendlyError(cause))).finally(() => setLoading(false)); }}>
           <RefreshCw size={16} /> Refresh listings
           </button>
         }
@@ -371,7 +371,7 @@ export default function JobsPage({ ws, jobId }: Props) {
       )}
 
       {loading && !jobs.length && view !== "saved" ? (
-        <div className="card jobs-loading"><Spinner size={22} label="Finding real job listings…" /><span className="muted small">The feed is cached for six hours to reduce requests.</span></div>
+        <div className="card jobs-loading"><Loading label="Checking employer and remote job boards…"/></div>
       ) : view === "saved" && !currentRecommendations.length ? (
         <EmptyState icon={<Bookmark size={22} />} title="No saved jobs yet" text="Save a job posting to keep it here and track your interest." action={<button className="btn btn-secondary" onClick={() => setView("recommended")}>Browse recommendations</button>} />
       ) : view === "recommended" && !currentRecommendations.length ? (
@@ -406,7 +406,7 @@ export default function JobsPage({ ws, jobId }: Props) {
         <div className="jobs-load-more">
           {paginationError && <Alert tone="error">{paginationError}</Alert>}
           <button className="btn btn-secondary" onClick={loadNextPage} disabled={loadingMore}>
-            {loadingMore ? <Spinner size={16} label="Loading more jobs…" /> : <>Load more jobs <ArrowRight size={15} /></>}
+            {loadingMore ? <Spinner size={16} label="Loading more jobs…" /> : <>Load more jobs</>}
           </button>
           <span className="muted small">Additional listings load only when requested.</span>
         </div>
@@ -511,7 +511,7 @@ function JobCard({
         </div>
       )}
       <div className="job-card-actions">
-        <button className="btn btn-secondary btn-sm" onClick={onOpen}>View details <ArrowRight size={14} /></button>
+        <button className="btn btn-secondary btn-sm" onClick={onOpen}>View details</button>
         <button className="btn btn-secondary btn-sm" onClick={onToggleSave} disabled={working}>
           {working ? <Spinner size={14} /> : isSaved ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
           {isSaved ? "Saved" : "Save job"}

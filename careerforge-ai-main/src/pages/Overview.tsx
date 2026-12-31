@@ -42,7 +42,7 @@ export default function Overview({ ws }: { ws: Workspace }) {
         text={nextStep ? "Next step · "+nextStep.label : "Review your matches and upcoming follow-ups."}
         actions={
           <button className="btn btn-primary" onClick={() => navigate(nextStep?.page || "match")}>
-            {resume ? <><ArrowRight size={18} /> {nextStep?.label || "Analyze a job"}</> : <><Upload size={18} /> Upload resume</>}
+            {resume ? <>{nextStep?.label || "Analyze a job"}</> : <><Upload size={18} /> Upload resume</>}
           </button>
         }
       />

@@ -6,7 +6,7 @@ import { onIdTokenChanged } from "firebase/auth";
 import { auth } from "../lib/firebase";
 import type { User } from "firebase/auth";
 import { BriefcaseBusiness, FileText, LayoutDashboard, LogOut, Shield, Menu, Search, Target, UserRound, X } from "lucide-react";
-import { Alert, Brand, Spinner } from "../components/ui";
+import { Alert, Brand, Loading } from "../components/ui";
 import { navigate, useHashRoute, useUserData, type Theme } from "../hooks/hooks";
 import { friendlyError } from "../lib/errors";
 import type { UserData } from "../lib/database";
@@ -117,7 +117,7 @@ export default function Dashboard({ user, onSignOut, theme, onToggleTheme }: Pro
           <span className="show-mobile"><Brand /></span>
           <div className="topbar-title hide-mobile">{NAV.find((n) => n.page === active)?.label}</div>
           <div className="topbar-actions">
-            <button className="icon-btn" onClick={onToggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}>
+            <button className="icon-btn theme-toggle" onClick={onToggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}>
               <ThemeGlyph dark={theme==="dark"}/>
             </button>
             <button className="avatar-btn" onClick={() => navigate("profile")} aria-label="Open profile"><Avatar user={user} /></button>
@@ -131,13 +131,13 @@ export default function Dashboard({ user, onSignOut, theme, onToggleTheme }: Pro
             </Alert>
           )}
           {data.loading ? (
-            <div className="page-loading"><Spinner size={22} label="Loading your workspace…" /></div>
+            <div className="page-loading"><Loading label="Loading your workspace…" /></div>
           ) : (
             <AnimatePresence initial={false} mode="popLayout">
             <motion.div className="page" key={active+":"+route.id}
-              initial={reduce?false:{opacity:0,y:20}} animate={{opacity:1,y:0}} exit={{opacity:0,y:reduce?0:-20}}
-              transition={{duration:reduce?0:.4,ease:"easeInOut"}}>
-              <Suspense fallback={<div role="status">Loading page…<div className="skeleton"/><div className="skeleton short"/></div>}>
+              initial={reduce?false:{opacity:0,y:6}} animate={{opacity:1,y:0}} exit={{opacity:0,transition:{duration:0}}}
+              transition={{duration:reduce?0:.18,ease:"easeOut"}}>
+              <Suspense fallback={<Loading label="Opening page…"/>}>
               {active === "admin" && adminUid === user.uid && <AdminPage key={user.uid} />}
               {active === "overview" && <Overview ws={ws} />}
               {active === "resume" && <ResumePage ws={ws} />}

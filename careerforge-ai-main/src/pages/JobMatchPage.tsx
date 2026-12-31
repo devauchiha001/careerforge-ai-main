@@ -99,7 +99,7 @@ function MatchHome({ ws }: { ws: Workspace }) {
         {analyses.length ? (
           <ul className="list">
             {analyses.map((a) => (
-              <motion.li layoutId={reduce?undefined:"match-"+a.id} key={a.id} className="list-row" transition={{duration:.4}}>
+              <motion.li layoutId={reduce?undefined:"match-"+a.id} key={a.id} className="list-row" transition={{duration:.22}}>
                 <span className={`score-pill tone-${scoreTone(a.score)}`}>{a.score}%</span>
                 <a href={`#/match/${a.id}`} className="list-main"><strong>{a.jobTitle}</strong><span>{a.company || "—"} · {timeAgo(a.createdAt)}</span></a>
                 <button className="icon-btn" onClick={() => setToDelete(a)} aria-label={`Delete analysis for ${a.jobTitle}`}><Trash size={16} /></button>
@@ -173,7 +173,7 @@ function AnalysisDetail({ ws, analysis }: { ws: Workspace; analysis: JobAnalysis
   return (
     <>
       <button className="btn btn-ghost btn-sm back" onClick={() => navigate("match")}><ArrowLeft size={16} /> All analyses</button>
-<motion.div layoutId={reduce?undefined:"match-"+analysis.id} transition={{duration:.4}}>      <PageHeader
+<motion.div layoutId={reduce?undefined:"match-"+analysis.id} transition={{duration:.22}}>      <PageHeader
         eyebrow={analysis.company || "Job match"}
         title={analysis.jobTitle}
         text={`Analyzed ${timeAgo(analysis.createdAt)}${analysis.yearsRequired ? ` · asks for ~${analysis.yearsRequired}+ years` : ""}`}

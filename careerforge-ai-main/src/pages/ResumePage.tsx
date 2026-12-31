@@ -23,7 +23,7 @@ export default function ResumePage({ ws }: { ws: Workspace }) {
         <PageHeader
           eyebrow="Resume analyzer"
           title={resume ? "Replace your resume" : "Upload your resume"}
-          text="Replacing keeps the previous version for comparison. Your browser extracts the text. Saving a resume stores extracted text, contact details and checks in Firebase."
+          text="Your browser reads the file. Firebase stores the text, contact details and checks when you save. Previous versions stay available for comparison."
           actions={resume && <button className="btn btn-ghost" onClick={() => setReplacing(false)}>Cancel</button>}
         />
         <ResumeUploader
@@ -199,7 +199,7 @@ function ResumeUploader({ uid, onDone }: { uid: string; onDone: () => void }) {
       {error && <Alert tone="error">{error}</Alert>}
 
       {busy ? (
-        <div className="dropzone busy"><Spinner size={28} /><strong>{busy}</strong></div>
+        <div className="dropzone busy"><Spinner size={28} label={busy}/></div>
       ) : mode === "upload" ? (
         <label
           className={`dropzone ${dragging ? "dragging" : ""}`}
