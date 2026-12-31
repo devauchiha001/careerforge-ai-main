@@ -279,8 +279,7 @@ html:active-view-transition .theme-icon {animation:none}
   94%,100% {transform:translate(var(--dx),var(--dy))}
 }
 .press .opening button {position:absolute;right:5%;bottom:5%;min-height:44px;padding:0 12px;pointer-events:auto;
-  font-size:14px;text-decoration:underline;text-underline-offset:4px;background:var(--bg);animation:hide-skip .15s .68s forwards}
-@keyframes hide-skip {to{opacity:0;visibility:hidden}}
+  font-size:14px;text-decoration:underline;text-underline-offset:4px;background:var(--bg)}
 .press:has(.opening) nav .brand-mark {visibility:hidden}
 .press:has(.opening) {--entry:800ms}
 @media(prefers-reduced-motion:reduce){.opening{display:none}}
