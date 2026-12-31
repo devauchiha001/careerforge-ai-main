@@ -67,6 +67,8 @@ export function normalizeHimalayasJob(raw: RawHimalayasJob): JobPosting | null {
       typeof value === "string" || (typeof value === "number" && Number.isFinite(value)));
   const seniority = providerList(raw.seniority);
   const postedAt = postedDate(raw.pubDate);
+  const expiresAt = postedDate(raw.expiryDate);
+  if(expiresAt && expiresAt<=Date.now()) return null;
 
   return {
     id: `himalayas-${providerJobId}`,
@@ -86,7 +88,7 @@ export function normalizeHimalayasJob(raw: RawHimalayasJob): JobPosting | null {
     salaryValue: number(raw.minSalary) ?? number(raw.maxSalary),
     salaryCurrency: providerText(raw.currency) || undefined,
     salaryPeriod: providerText(raw.salaryPeriod) || undefined,
-    postedAt,
+    postedAt, expiresAt,
     applyUrl,
     source: "Himalayas",
     sources: ["Himalayas"],

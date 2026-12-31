@@ -70,7 +70,6 @@ export function useUserData(uid: string) {
         setLoading(false);
       },
       (err) => {
-        console.error("Failed to load workspace data:", err);
         setError(err);
         setLoading(false);
       },

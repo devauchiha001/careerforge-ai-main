@@ -15,7 +15,7 @@ export function employers(country = ""): JobProvider[] {
         if (preferred) rows.sort((a,b) => Number(b.location.toLowerCase().includes(preferred)) -
           Number(a.location.toLowerCase().includes(preferred)));
         const jobs: JobPosting[] = rows.slice(offset, offset + 15).map(job => ({
-          ...job, source: name, sourceUrl: job.applyUrl, eligibility: "unknown",
+          ...job, workMode: job.workMode as JobPosting["workMode"], source: name, sourceUrl: job.applyUrl, eligibility: "unknown",
           skills: extractSkills(job.title + " " + job.description),
         }));
         const next = offset + jobs.length;

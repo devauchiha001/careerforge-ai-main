@@ -33,7 +33,7 @@ export default function JobsPage({ ws, jobId }: Props) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [paginationError, setPaginationError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const providers = useMemo(() => [...employers(ws.profile?.country?.trim()), himalayasProvider, jobicyProvider], [ws.profile?.country]);
+
   const stale = feed?.stale ?? false;
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<ViewMode>("recommended");
@@ -50,6 +50,10 @@ export default function JobsPage({ ws, jobId }: Props) {
     return [ws.profile?.city, ws.profile?.region, country].filter(Boolean).join(", ");
   });
   const [employment, setEmployment] = useState("all");
+  const [days,setDays]=useState(0);
+  const place=location.split(",")[0].trim().toLowerCase();
+  const priority=["india","chennai","bengaluru","bangalore","hyderabad","pune","mumbai","delhi","noida","gurugram","kolkata","coimbatore"].includes(place) ? place : ws.profile?.country?.trim();
+  const providers=useMemo(()=>[...employers(priority),himalayasProvider,jobicyProvider],[priority]);
   const [level, setLevel] = useState("all");
   const [workMode, setWorkMode] = useState<WorkModeFilter>("all");
   const [source, setSource] = useState("all");
@@ -109,7 +113,7 @@ export default function JobsPage({ ws, jobId }: Props) {
       query,
       location,
       employment,
-      experienceLevel: level,
+      days, experienceLevel: level,
       skill,
       workMode,
       source,
@@ -130,7 +134,7 @@ export default function JobsPage({ ws, jobId }: Props) {
       if (sort === "salary") return (b.job.salaryValue ?? -1) - (a.job.salaryValue ?? -1);
       return b.overallScore - a.overallScore;
     });
-  }, [ranked, savedIds, trackedUrls, query, location, employment, level, workMode, source, skill, minimumMatch, salaryOnly, sort, similarTo, includeSaved]);
+  }, [ranked, savedIds, trackedUrls, query, location, days, employment, level, workMode, source, skill, minimumMatch, salaryOnly, sort, similarTo, includeSaved]);
 
   const selectedJob = jobId
     ? ranked.find((item) => item.job.id === jobId)
@@ -159,6 +163,7 @@ export default function JobsPage({ ws, jobId }: Props) {
 
   async function trackApplication(recommendation: JobRecommendation, markApplied = false): Promise<boolean> {
     const { job } = recommendation;
+    if(markApplied && job.expiresAt && job.expiresAt<=Date.now()){toast.error("This posting has expired."); return false;}
     setWorkingId(job.id);
     try {
       const existing = ws.applications.find((application) => application.url === job.applyUrl);
@@ -169,6 +174,7 @@ export default function JobsPage({ ws, jobId }: Props) {
         });
       } else if (!existing) {
         await createApplication(ws.user.uid, {
+          versionId:ws.resume?.versionId,
           company: job.company,
           role: job.title,
           status: markApplied ? "applied" : "saved",
@@ -240,7 +246,7 @@ export default function JobsPage({ ws, jobId }: Props) {
           onToggleSave={() => toggleSave(selectedJob)}
           onTrack={() => trackApplication(selectedJob)}
           onAnalyze={() => analyzeForApplication(selectedJob)}
-          onFindSimilar={() => document.getElementById("similar-jobs")?.scrollIntoView({ behavior: "smooth" })}
+          onFindSimilar={() => document.getElementById("similar-jobs")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant":"smooth" })}
           onOpenJob={(id) => navigate("jobs", id)}
         />
       : loading
@@ -275,7 +281,7 @@ export default function JobsPage({ ws, jobId }: Props) {
 
       <div className="jobs-source-note">
         <Sparkles size={17} />
-        <span>Choose ChargePoint, Twilio or Datadog Careers under Job source for direct listings. Jobicy and Himalayas also provide remote jobs. Use the source link to review eligibility and apply; CareerForge Match Scores are profile-based estimates, not employer decisions.</span>
+        <span>Choose direct employers for Greenhouse, Lever and Ashby listings. Jobicy and Himalayas also provide remote jobs. Use the source link to review eligibility and apply; CareerForge Match Scores are profile-based estimates, not employer decisions.</span>
       </div>
       {error && <Alert tone={stale ? "info" : "error"}>{error}{fetchedAt ? ` Last feed update: ${formatDate(fetchedAt)}.` : ""}</Alert>}
       {!!feed?.providerFailures.length && (
@@ -305,7 +311,9 @@ export default function JobsPage({ ws, jobId }: Props) {
               <span>Search jobs</span>
               <span className="input-icon"><Search size={16} /><input className="input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Role, company, or keyword" /></span>
             </label>
-            <label className="field"><span>Eligible location</span><span className="input-icon"><MapPin size={16} /><input className="input" value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Worldwide, India, USA…" /></span></label>
+            <datalist id="places">{["India","Chennai","Bengaluru","Hyderabad","Pune","Mumbai","Delhi","Noida","Gurugram","Kolkata","Coimbatore"].map(city=><option key={city}>{city}</option>)}</datalist>
+            <label className="field">Posted within<select className="input" value={days} onChange={e=>setDays(Number(e.target.value))}><option value="0">Any date</option>{[1,7,14,30].map(d=><option key={d} value={d}>{d} days</option>)}</select></label>
+            <label className="field"><span>Eligible location</span><span className="input-icon"><MapPin size={16} /><input className="input" value={location} onChange={(event) => setLocation(event.target.value)} list="places" placeholder="Worldwide, India, USA…" /></span></label>
             <label className="field"><span>Employment type</span>
               <select className="input select" value={employment} onChange={(event) => setEmployment(event.target.value)}>
                 <option value="all">Any type</option>
@@ -315,6 +323,7 @@ export default function JobsPage({ ws, jobId }: Props) {
             <label className="field"><span>Experience level</span>
               <select className="input select" value={level} onChange={(event) => setLevel(event.target.value)}>
                 <option value="all">Any level</option>
+                <option value="fresher">Fresher</option><option value="junior">0–2 years minimum</option>
                 {uniqueValues(jobs.map((job) => job.experienceLevel)).map((item) => <option key={item} value={item}>{item}</option>)}
               </select>
             </label>
@@ -366,7 +375,7 @@ export default function JobsPage({ ws, jobId }: Props) {
       ) : view === "saved" && !currentRecommendations.length ? (
         <EmptyState icon={<Bookmark size={22} />} title="No saved jobs yet" text="Save a job posting to keep it here and track your interest." action={<button className="btn btn-secondary" onClick={() => setView("recommended")}>Browse recommendations</button>} />
       ) : view === "recommended" && !currentRecommendations.length ? (
-        <EmptyState icon={<Filter size={22} />} title={jobs.length ? "No jobs match these filters" : "No listings available"} text={jobs.length ? "Try broadening the search or lowering the minimum match score." : "No listings were returned. Try again later."} action={jobs.length ? <button className="btn btn-secondary" onClick={() => { setQuery(""); setLocation(""); setEmployment("all"); setLevel("all"); setWorkMode("all"); setSkill(""); setMinimumMatch(0); setSalaryOnly(false); }}>Clear filters</button> : undefined} />
+        <EmptyState icon={<Filter size={22} />} title={jobs.length ? "No jobs match these filters" : "No listings available"} text={jobs.length ? "Try broadening the search or lowering the minimum match score." : "No listings were returned. Try again later."} action={jobs.length ? <button className="btn btn-secondary" onClick={() => { setQuery(""); setLocation(""); setEmployment("all"); setDays(0); setSource("all"); setLevel("all"); setWorkMode("all"); setSkill(""); setMinimumMatch(0); setSalaryOnly(false); }}>Clear filters</button> : undefined} />
       ) : (
         <>
           <div className="jobs-results-heading">
@@ -459,7 +468,7 @@ function JobCard({
         {job.experienceLevel && <span>{job.experienceLevel}</span>}
         {job.salary && <span>{job.salary}</span>}
         {!!job.timezoneRestrictions?.length && <span>Timezone limits: {job.timezoneRestrictions.join(", ")}</span>}
-        {job.postedAt && <span>Posted {timeAgo(job.postedAt)}</span>}
+        {job.expiresAt && job.expiresAt<=Date.now() ? <strong>Expired</strong> : job.postedAt ? <span>Posted {new Date(job.postedAt).toLocaleDateString()} · {timeAgo(job.postedAt)}</span> : <span>Date unavailable</span>}
       </div>
       <div className="job-source-badges">
         {(job.sourceLinks ?? [{ name: job.source, url: job.sourceUrl || job.applyUrl }]).map((link) => (
@@ -510,7 +519,7 @@ function JobCard({
         {existingApplication
           ? <button className="btn btn-ghost btn-sm" onClick={() => navigate("applications")}>In tracker</button>
           : <button className="btn btn-primary btn-sm" onClick={onTrack} disabled={working}>Add to tracker</button>}
-        <a className="btn btn-ghost btn-sm" href={job.applyUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
+        <a className="btn btn-ghost btn-sm" href={job.expiresAt && job.expiresAt<=Date.now()?undefined:job.applyUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
           Open listing <ExternalLink size={14} />
         </a>
       </div>
@@ -546,7 +555,7 @@ function JobDetail({
           <>
             <button className="btn btn-secondary" onClick={onToggleSave} disabled={working}>{isSaved ? <BookmarkCheck size={16} /> : <Bookmark size={16} />}{isSaved ? "Saved" : "Save job"}</button>
             <button className="btn btn-secondary" onClick={onFindSimilar}><Search size={15} /> Find similar</button>
-            <a className="btn btn-primary" href={job.applyUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Open listing <ExternalLink size={15} /></a>
+            <a className="btn btn-primary" href={job.expiresAt && job.expiresAt<=Date.now()?undefined:job.applyUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Open listing <ExternalLink size={15} /></a>
           </>
         }
       />
@@ -605,7 +614,7 @@ function JobDetail({
       </div>
 
       <section className="card panel">
-        <div className="panel-head"><h2>Job description</h2><a className="link small" href={job.applyUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Original posting <ExternalLink size={14} /></a></div>
+        <div className="panel-head"><h2>Job description</h2><a className="link small" href={job.expiresAt && job.expiresAt<=Date.now()?undefined:job.applyUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Original posting <ExternalLink size={14} /></a></div>
         {job.description ? <p className="job-full-description">{job.description}</p> : <p className="muted">The source did not provide a description. View the original posting for full details.</p>}
       </section>
 

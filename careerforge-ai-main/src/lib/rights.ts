@@ -52,7 +52,7 @@ export async function exportData(user: User) {
 }
 export async function erase(user: User) {
   const token = await user.getIdTokenResult(true);
-  if (Date.now() - Date.parse(token.authTime) > 240000)
+  if (!Number.isFinite(Date.parse(token.authTime)) || Math.abs(Date.now() - Date.parse(token.authTime)) > 240000)
     throw Error("Sign out and sign back in before deleting. No records removed.");
   try {
     await remove(root(user));

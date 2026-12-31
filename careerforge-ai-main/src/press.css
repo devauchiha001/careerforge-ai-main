@@ -148,3 +148,50 @@ body:has(dialog[open]) {overflow:hidden}
 @keyframes glint {to {transform:translateX(110%)}}
 @keyframes pick {from {transform:scale(.9)} 65% {transform:scale(1.06)}}
 @keyframes soft-shake {25%,75% {transform:translateX(-3px)} 50% {transform:translateX(3px)}}
+
+.history summary {font-weight:650;color:var(--primary-text);margin-block:8px}
+.follow,.history {display:block;border-block:1px solid var(--rule);padding:12px 0;overflow-wrap:anywhere}
+.follow {color:var(--primary-text);font-weight:700}
+.history summary, .builder summary {cursor:pointer;padding:5px}
+.comparison {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:20px}
+.comparison>div,.doc-actions,.evidence,.grid-resume>* {min-width:0}
+.comparison pre,.builder pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:26rem;overflow:auto}
+.evidence {border-top:1px solid var(--rule);padding-block:14px;font-size:.9rem;overflow-wrap:anywhere}
+.evidence label {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-weight:700}
+.evidence select {max-width:155px}
+.evidence p {margin:8px 0}
+.evidence mark {background:var(--primary-soft);color:var(--primary-text);font-weight:700}
+.doc-actions,.doc-meta {flex-wrap:wrap}
+.print-copy {display:none}
+@media (prefers-reduced-motion:no-preference) {
+  .progress>span {animation:coverage .45s ease-out;transform-origin:left}
+}
+@keyframes coverage {from{transform:scaleX(0)}}
+@media(max-width:960px) {
+ .sidebar.open {overflow-y:auto}
+ .side-link,.topbar .icon-btn {min-height:44px}
+ .topbar .icon-btn {min-width:44px}
+}
+@media print {
+ body:has(.print-copy) *:not(:has(.print-copy),.print-copy){display:none!important}
+ body:has(.print-copy),body :has(.print-copy),.print-copy {display:block!important;color:black!important;background:white!important;padding:0!important;margin:0!important;box-shadow:none!important;border:none!important;overflow:visible!important;max-height:none!important;height:auto!important}
+ .print-copy {white-space:pre-wrap;overflow-wrap:anywhere;font:11pt/1.5 sans-serif}
+}
+.page-header h1 em {font:italic 1.22em/1 "Instrument Serif",serif;color:var(--primary-text)}
+.stat-grid.desk-stats {grid-template-columns:repeat(5,minmax(0,1fr));gap:0;border-block:1px solid var(--rule)}
+.desk-stats .stat-card,.desk-tools .tool-card {box-shadow:none;border:0;border-radius:0;background:transparent;min-width:0;padding:20px 14px}
+.desk-stats .stat-card:hover,.desk-tools .tool-card:hover {background:var(--primary-soft)}
+.desk-stats .stat-card small {white-space:normal}
+.desk-stats .stat-card {align-content:start}
+.desk-stats strong {font-variant-numeric:tabular-nums}
+.workspace-grid.desk-tools {grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid var(--rule);gap:0}
+@media(max-width:1120px){
+ .workspace-grid.desk-tools {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ .stat-grid.desk-stats {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .desk-stats .stat-card:last-child {grid-column:1/-1;display:flex;align-items:center;gap:12px;border-top:1px solid var(--rule)}
+ .desk-stats .stat-card:last-child strong {font-size:20px;margin:0}
+ .workspace-grid.desk-tools {grid-template-columns:1fr}
+ .desk-tools .tool-card {border-bottom:1px solid var(--rule)}
+}

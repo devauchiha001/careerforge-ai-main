@@ -175,3 +175,46 @@ export function skillExcerpt(text: string, name: string): string | undefined {
   const end = Math.min(text.length, hit.index + hit[0].length + 65);
   return (start ? "…" : "") + text.slice(start, end).trim() + (end < text.length ? "…" : "");
 }
+
+export type State = "confirmed" | "learning" | "uncertain" | "missing";
+export type Review = {skill:string; state:State; preferred:boolean; corrected?:boolean};
+const denial = /\b(no|not|never|without|zero|unable|haven’t|hasn’t|don’t|didn’t|lack(?:s|ing)?|haven't|hasn't|don't|didn't|cannot|neither)\b/i;
+const learning = /\b(learning|studying|beginner|training in|exploring|taking a course)\b/i;
+const uncertain = /\b(maybe|limited|some exposure|interested|wish|want|plan|hope|aspir|familiar|looking for|desired|seeking|unsure|basic knowledge)\w*\b/i;
+const preferred = /\b(preferred|bonus|optional|nice[- ]to[- ]have|plus|desirable)\b/i;
+const waived = /\b(not (?:a )?(?:required|requirement|necessary|needed|mandatory)|no .{0,80}(?:required|needed)|do(?:es)? not require|without requiring)\b/i;
+
+export function evidence(text:string, skill:string, job=false) {
+  const matcher=MATCHERS.find(m=>m.name===skill);
+  // Ignore contact identifiers such as python@example.test in evidence.
+  text=text.replace(/(?:https?:\/\/|www\.)\S+|[^\s@]+@[^\s@]+/gi,"[contact]");
+  let best: {sentence:string; state:State; preferred:boolean; term:string} | undefined;
+  let optional=false;
+  for (const raw of text.split(/\n|[;]|(?<=[.!?])\s+|\b(?:but|however|whereas|although)\b|(?:,|\band\b)\s*(?=(?:I\s+)?(?:currently |am |have )?(?:never|no |not |learning|studying|know |experienced|preferred|optional|required|must ))|(?<=required|mandatory|preferred|optional)\s*(?:,|\band\b)\s*/i)) {
+    const sentence=raw.trim();
+    if(job && /^(?:preferred|optional|bonus|nice to have|required|minimum|mandatory|must have)/i.test(sentence))
+      optional=preferred.test(sentence);
+    const hit=matcher?.insensitive?.exec(sentence) ?? matcher?.sensitive?.exec(sentence);
+    if(!hit) continue;
+    const state:State = job ? waived.test(sentence) ? "missing":"confirmed" :
+      denial.test(sentence) ? "missing":learning.test(sentence) ? "learning":uncertain.test(sentence) ? "uncertain":"confirmed";
+    const mandatory=/\b(must|required|mandatory)\b/i.test(sentence);
+    const item={sentence,state,term:hit[0].trim(),preferred:!mandatory && (optional || preferred.test(sentence))};
+    if(!best || (job ? best.state==="missing" || (best.preferred && state==="confirmed" && !item.preferred)
+      : state==="missing" || (best.state!=="missing" && state!=="confirmed"))) best=item;
+  }
+  return best;
+}
+
+export function confirmedSkills(text:string) {
+  return extractSkills(text).filter(skill=>evidence(text,skill)?.state==="confirmed");
+}
+
+export function reviewSkills(text:string, description:string, changes:Record<string,State>={}):Review[] {
+  return extractSkills(description).flatMap(skill=>{
+    const requirement=evidence(description,skill,true);
+    if(!requirement || requirement.state==="missing") return [];
+    const original=evidence(text,skill)?.state ?? "missing";
+    return [{skill,preferred:requirement.preferred,state:changes[skill] ?? original,corrected:!!changes[skill] && changes[skill]!==original}];
+  });
+}

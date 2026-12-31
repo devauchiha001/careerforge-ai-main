@@ -3,7 +3,7 @@ import { ArrowUpRight, ArrowDown, Moon, Sun } from "lucide-react";
 import { Brand } from "../components/ui";
 import Folio from "../components/Folio";
 import type { Theme } from "../hooks/hooks";
-import { extractSkills } from "../lib/skills";
+import { confirmedSkills, reviewSkills } from "../lib/skills";
 
 const roles = [
   ["IT Support", "Helpdesk, DNS, Windows Server", "Service desk, DNS, DHCP, Windows Server"],
@@ -19,8 +19,8 @@ export default function Landing({ onSignIn, loading, theme, onToggleTheme }: Pro
   const [role, setRole] = useState(0);
   const [resume,setResume] = useState(roles[0][1]);
   const [job,setJob] = useState(roles[0][2]);
-  const skills = useMemo(() => extractSkills(resume), [resume]);
-  const required = useMemo(() => extractSkills(job), [job]);
+  const skills = useMemo(() => confirmedSkills(resume), [resume]);
+  const required = useMemo(() => reviewSkills("",job).map(r=>r.skill), [job]);
   const match = required.filter(s => skills.includes(s));
   const missing = required.filter(s => !skills.includes(s));
   return <div className="press" id="top">
@@ -59,7 +59,7 @@ export default function Landing({ onSignIn, loading, theme, onToggleTheme }: Pro
       <section id="sources" className="proof">
         <div><span className="slug">02 &nbsp; / &nbsp; Job sources</span><h2>Go to the <em>source.</em></h2>
           <p>Filter by employer, then check the original listing for location, eligibility and closing dates.</p></div>
-        <div className="sources"><strong>Company career boards</strong><p>ChargePoint · Twilio · Datadog</p>
+        <div className="sources"><strong>Company career boards</strong><p>ChargePoint · Twilio · Datadog · Stripe · Cloudflare · GitLab · Veeva · Notion</p>
           <strong>Remote job boards</strong><p>Himalayas · Jobicy (subject to availability)</p>
           <button className="print-button" onClick={onSignIn} disabled={loading}>Open workspace <ArrowUpRight size={18}/></button></div>
       </section>

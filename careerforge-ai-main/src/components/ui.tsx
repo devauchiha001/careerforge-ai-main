@@ -33,7 +33,7 @@ export function EmptyState({ icon, title, text, action }: { icon: ReactNode; tit
   );
 }
 
-export function PageHeader({ eyebrow, title, text, actions }: { eyebrow: string; title: string; text?: string; actions?: ReactNode }) {
+export function PageHeader({ eyebrow, title, text, actions }: { eyebrow: string; title: ReactNode; text?: string; actions?: ReactNode }) {
   return (
     <header className="page-header">
       <div>
@@ -77,8 +77,8 @@ export function ScoreRing({ score, size = 120, label }: { score: number; size?: 
 
 export function Progress({ value }: { value: number }) {
   return (
-    <div className={`progress tone-${scoreTone(value)}`} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
-      <span style={{ width: `${Math.max(2, Math.min(100, value))}%` }} />
+    <div className={`progress tone-${scoreTone(value)}`} role="progressbar" aria-label="Coverage" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
+      <span style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
     </div>
   );
 }

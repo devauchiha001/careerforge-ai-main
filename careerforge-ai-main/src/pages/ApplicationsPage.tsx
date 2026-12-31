@@ -98,6 +98,14 @@ export default function ApplicationsPage({ ws }: { ws: Workspace }) {
                 <span><Calendar size={14} /> {app.appliedOn ? `Applied ${formatDate(app.appliedOn)}` : `Added ${formatDate(app.createdAt)}`}</span>
                 {app.source && <span>{app.source}</span>}
               </div>
+              {app.followUp && <strong>Follow up · {app.followUp}</strong>}
+              <details className="history"><summary>Timeline · Resume {app.versionId?.slice(0,8) || "unlinked"}</summary>
+                {app.timeline?.map((item,i)=><p key={i}>{new Date(item.at).toLocaleString()} · {STATUS_LABELS[item.status]}</p>) ?? <p>Tracking changes from the next update.</p>}
+                {!!app.timeline && app.timeline.length>1 && <button className="btn btn-secondary" onClick={()=>{
+                  const prev=app.timeline![app.timeline!.length-2];
+                  updateApplication(user.uid,app.id,{status:prev.status,appliedOn:prev.appliedOn || ""}).catch(()=>toast.error("Could not undo status."));
+                }}>Undo last status</button>}
+              </details>
               {app.notes && <p className="app-notes">{app.notes}</p>}
               <div className="app-actions">
                 <select className={`input select status-select status-${app.status}`} value={app.status} onChange={(e) => changeStatus(app, e.target.value as ApplicationStatus)} aria-label="Change status">
@@ -117,7 +125,7 @@ export default function ApplicationsPage({ ws }: { ws: Workspace }) {
 
       {editing && (
         <ApplicationForm
-          uid={user.uid}
+          versionId={ws.resume?.versionId} uid={user.uid}
           app={editing === "new" ? null : editing}
           onClose={() => setEditing(null)}
           onSaved={(msg) => { setEditing(null); toast.success(msg); }}
@@ -142,7 +150,7 @@ export default function ApplicationsPage({ ws }: { ws: Workspace }) {
   );
 }
 
-function ApplicationForm({ uid, app, onClose, onSaved }: { uid: string; app: Application | null; onClose: () => void; onSaved: (msg: string) => void }) {
+function ApplicationForm({ versionId, uid, app, onClose, onSaved }: { versionId?:string; uid: string; app: Application | null; onClose: () => void; onSaved: (msg: string) => void }) {
   const [form, setForm] = useState({
     company: app?.company ?? "",
     role: app?.role ?? "",
@@ -150,6 +158,7 @@ function ApplicationForm({ uid, app, onClose, onSaved }: { uid: string; app: App
     url: app?.url ?? "",
     location: app?.location ?? "",
     appliedOn: app?.appliedOn ?? "",
+    followUp:app?.followUp ?? "",
     notes: app?.notes ?? "",
   });
   const [busy, setBusy] = useState(false);
@@ -174,7 +183,7 @@ function ApplicationForm({ uid, app, onClose, onSaved }: { uid: string; app: App
         await updateApplication(uid, app.id, input);
         onSaved("Application updated.");
       } else {
-        await createApplication(uid, input);
+        await createApplication(uid, {...input,versionId});
         onSaved("Application added.");
       }
     } catch (err) {
@@ -212,6 +221,7 @@ function ApplicationForm({ uid, app, onClose, onSaved }: { uid: string; app: App
           <label className="field"><span>Location <em>optional</em></span><input className="input" maxLength={120} value={form.location} onChange={set("location")} placeholder="Remote · Bengaluru" /></label>
           <label className="field"><span>Job posting URL <em>optional</em></span><input className="input" type="url" maxLength={500} value={form.url} onChange={set("url")} placeholder="https://…" /></label>
         </div>
+        <label className="field">Follow up on<input className="input" type="date" value={form.followUp} onChange={set("followUp")}/></label>
         <label className="field"><span>Notes <em>optional</em></span><textarea className="input textarea" rows={4} maxLength={2000} value={form.notes} onChange={set("notes")} placeholder="Recruiter name, interview dates, follow-ups…" /></label>
       </form>
     </Modal>
